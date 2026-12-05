@@ -363,6 +363,28 @@
     });
   }
 
+  async function reduceWaypointPhoto(file) {
+    const bitmap = await createImageBitmap(file);
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(bitmap.width / 3));
+      canvas.height = Math.max(1, Math.round(bitmap.height / 3));
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('Ridimensionamento non disponibile.');
+      const type = file.type === 'image/png' ? 'image/png' : file.type === 'image/webp' ? 'image/webp' : 'image/jpeg';
+      if (type === 'image/jpeg') {
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      return await new Promise((resolve, reject) => canvas.toBlob(
+        blob => blob ? resolve(blob) : reject(new Error('Impossibile ridimensionare la fotografia.')),
+        type, .85
+      ));
+    } finally { bitmap.close?.(); }
+  }
+
   async function saveWaypoint(event) {
     event.preventDefault();
     if (!window.atlasAuth?.editor || !supabase || state.saving) return;
@@ -372,8 +394,10 @@
       formMessage('Compila il nome e le coordinate valide.', true); return;
     }
     const files = Array.from($('waypointPhotos').files || []);
-    if (files.some(file => !['image/jpeg', 'image/png', 'image/webp', 'image/avif'].includes(file.type) || file.size > 10000000)) {
-      formMessage('Usa JPG, PNG, WebP o AVIF, massimo 10 MB a fotografia.', true); return;
+    const reducePhotos = $('waypointPhotoReduce').checked;
+    const maxInputBytes = reducePhotos ? 25000000 : 10000000;
+    if (files.some(file => !['image/jpeg', 'image/png', 'image/webp', 'image/avif'].includes(file.type) || file.size > maxInputBytes)) {
+      formMessage(`Usa JPG, PNG, WebP o AVIF, massimo ${maxInputBytes / 1000000} MB a fotografia.`, true); return;
     }
     state.saving = true;
     $('waypointSave').disabled = true;
@@ -382,7 +406,9 @@
       const id = state.editingId || crypto.randomUUID();
       const photos = state.retainedPhotos.slice();
       for (let i = 0; i < files.length; i++) {
-        const file = files[i];
+        if (reducePhotos) formMessage(`Ridimensionamento fotografia ${i + 1} di ${files.length}…`);
+        const file = reducePhotos ? await reduceWaypointPhoto(files[i]) : files[i];
+        if (file.size > 10000000) throw new Error('La fotografia supera ancora il limite di 10 MB.');
         formMessage(`Caricamento fotografia ${i + 1} di ${files.length}…`);
         const extension = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/avif': 'avif' }[file.type];
         const path = `${window.atlasAuth.user.id}/waypoints/${id}/${crypto.randomUUID()}.${extension}`;

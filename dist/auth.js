@@ -110,7 +110,12 @@
       status(auth.client ? 'Accedi o crea un account da abilitare come editor.' : 'Connessione Supabase non disponibile.', !auth.client);
     }
     if (openButton) {
-      openButton.textContent = auth.editor ? 'Area editor ✓' : connected ? 'Account' : 'Accedi';
+      const label = auth.editor ? 'Editor' : connected ? 'Profilo' : 'Accedi';
+      const glyph = element('span', 'atlas-auth-glyph', auth.editor ? '✓' : connected ? '●' : '↪');
+      glyph.setAttribute('aria-hidden', 'true');
+      openButton.replaceChildren(glyph, document.createTextNode(label));
+      openButton.title = auth.editor ? 'Area editor · accesso autorizzato' : connected ? 'Gestisci account' : 'Accedi all’area editor';
+      openButton.setAttribute('aria-label', openButton.title);
       openButton.classList.toggle('is-editor', auth.editor);
     }
   }

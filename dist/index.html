@@ -11,12 +11,12 @@
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
     <link rel="stylesheet" href="./styles.css?v=20261110-culture" />
-    <link rel="stylesheet" href="./auth.css" />
+    <link rel="stylesheet" href="./auth.css?v=20261205-nav-photo" />
     <link rel="stylesheet" href="./atlas-editor.css" />
     <script defer src="./config.js"></script>
-    <script defer src="./auth.js?v=20261109-login2"></script>
+    <script defer src="./auth.js?v=20261205-nav-photo"></script>
     <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-    <script defer src="./app.js?v=20261110-culture"></script>
+    <script defer src="./app.js?v=20261205-photo"></script>
   </head>
   <body>
     <div class="app-shell">
@@ -32,9 +32,9 @@
         </div>
 
         <nav class="atlas-nav" aria-label="Sezioni dell'Atlante">
-          <a class="active" href="./" aria-current="page"><span>◈</span> Mappa</a>
-          <a href="./storie/"><span>✳</span> Geostorie <small>NUOVO</small></a>
-          <a href="./3d/"><span>⬡</span> Mappa 3D <small>BETA</small></a>
+          <a class="active" href="./" aria-current="page" title="Mappa"><span aria-hidden="true">◈</span>Mappa</a>
+          <a href="./storie/" title="Geostorie" aria-label="Geostorie"><span aria-hidden="true">✳</span>Storie</a>
+          <a href="./3d/" title="Mappa 3D (beta)" aria-label="Mappa 3D (beta)"><span aria-hidden="true">⬡</span>3D</a>
         </nav>
 
         <div class="sidebar-content">
@@ -120,7 +120,8 @@
         <button id="waypointPickMap" class="waypoint-coords-button" type="button">⌖ Scegli coordinate sulla mappa</button>
         <label for="waypointVisited">Data visita</label><input id="waypointVisited" name="visited_at" type="date" />
         <label for="waypointDescription">Descrizione</label><textarea id="waypointDescription" name="description" rows="4" maxlength="10000" placeholder="Il paesaggio, il percorso, i ricordi…"></textarea>
-        <label for="waypointPhotos">Fotografie (max 10 MB per file)</label><input id="waypointPhotos" name="photos" type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple />
+        <label for="waypointPhotos">Fotografie (max 10 MB, oppure 25 MB da ridurre)</label><input id="waypointPhotos" name="photos" type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple />
+        <label class="atlas-photo-option"><input id="waypointPhotoReduce" type="checkbox" /> Riduci foto a 1/3 (larghezza e altezza)</label>
         <div id="waypointExistingPhotos" class="waypoint-existing-photos"></div>
         <label class="waypoint-published"><input id="waypointPublished" name="published" type="checkbox" /><span>Pubblica il waypoint sulla mappa per tutti</span></label>
         <p id="waypointFormStatus" class="waypoint-form-status" role="status" aria-live="polite"></p>

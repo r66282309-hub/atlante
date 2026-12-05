@@ -1518,7 +1518,7 @@
     if (!file?.type?.startsWith('image/')) throw new Error('Scegli un file immagine.');
     if (file.size > 25000000) throw new Error('Immagine troppo grande: limite 25 MB.');
     const bitmap = await createImageBitmap(file);
-    const ratio = Math.min(1, 1900 / Math.max(bitmap.width, bitmap.height));
+    const ratio = Math.min($('storyPhotoReduce')?.checked ? 1 / 3 : 1, 1900 / Math.max(bitmap.width, bitmap.height));
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(bitmap.width * ratio));
     canvas.height = Math.max(1, Math.round(bitmap.height * ratio));

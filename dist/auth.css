@@ -51,3 +51,44 @@
 .story-access-gate p { font-size: 14px; line-height: 1.7; color: #677b72; }
 .story-access-gate button { padding: 12px 18px; background: #204c3e; color: white; border: 0; border-radius: 8px; cursor: pointer; font-weight: 700; }
 @media (max-width: 600px) { .atlas-auth-dialog { padding: 26px 20px; } }
+
+/* Barra Atlante: quattro celle uguali, nessun badge che occupi spazio. */
+nav.atlas-nav, nav.story-top-nav {
+  display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px;
+}
+nav.atlas-nav > a, nav.atlas-nav > .atlas-auth-entry,
+nav.story-top-nav > a, nav.story-top-nav > .atlas-auth-entry {
+  box-sizing:border-box; display:flex; flex-direction:column; align-items:center;
+  justify-content:center; gap:3px; width:100%; min-width:0; height:46px;
+  padding:4px 1px; border:1px solid #dfe5da; border-radius:9px;
+  background:#f8f7f1; color:#52695d; text-align:center;
+  font:700 10px/1.1 'DM Sans',sans-serif; white-space:nowrap;
+  text-decoration:none; transition:background .18s,border-color .18s,color .18s;
+}
+nav.atlas-nav > a > span, nav.story-top-nav > a > span,
+nav.atlas-nav > button > span, nav.story-top-nav > button > span {
+  font-size:16px; line-height:17px; color:#a66e50;
+}
+nav.atlas-nav > a.active, nav.story-top-nav > a.active {
+  background:#e4ebe2; border-color:#cddccf; color:#26493b;
+}
+nav.atlas-nav > .atlas-auth-entry.is-editor, nav.story-top-nav > .atlas-auth-entry.is-editor {
+  background:#f4ead8; border-color:#dfc7a2; color:#795b34;
+}
+nav.atlas-nav > :is(a,button):hover, nav.story-top-nav > :is(a,button):hover {
+  background:#e9eee5; border-color:#b9cbb9; color:#26493b;
+}
+nav.atlas-nav > :is(a,button):focus-visible, nav.story-top-nav > :is(a,button):focus-visible {
+  outline:2px solid #668a74; outline-offset:2px;
+}
+.waypoint-dialog label.atlas-photo-option, .cover-editor label.atlas-photo-option {
+  display:flex; align-items:center; gap:8px; width:100%; box-sizing:border-box;
+  padding:9px 10px; margin:5px 0; border:1px solid #d9e3d8; border-radius:8px;
+  background:#eef3eb; color:#41634e; font:600 11px/1.4 'DM Sans',sans-serif;
+  letter-spacing:0; cursor:pointer;
+}
+.waypoint-dialog label.atlas-photo-option input[type=checkbox],
+.cover-editor label.atlas-photo-option input[type=checkbox] {
+  flex:0 0 16px; width:16px; min-width:16px; height:16px; padding:0; margin:0;
+  accent-color:#41634e;
+}
