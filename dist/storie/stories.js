@@ -819,7 +819,7 @@
       case 'image': return block.caption || 'Fotografia';
       case 'video': return block.caption || 'Video';
       case 'separator': return 'Separatore · ' + ({ line: 'Linea', ornament: 'Ornamento', dots: 'Puntini' }[block.style] || 'Ornamento');
-      case 'gallery': return 'Galleria · ' + (block.photos?.length || 0) + ' foto';
+      case 'gallery': return (block.title || 'Galleria') + ' · ' + (block.photos?.length || 0) + ' foto';
       case 'quote': return (block.text || '').slice(0,35) || 'Citazione';
       case 'insight': return block.title || 'Approfondimento';
       case 'route': return block.title || 'Percorso';
@@ -1355,7 +1355,7 @@
     if (narrativeRecovery) return false;
     narrativeRecovery = true;
     const script = document.createElement('script');
-    script.src = './narrative-blocks.js?v=20261111-timeline-map';
+    script.src = './narrative-blocks.js?v=20261207-galleries';
     script.async = true;
     script.onload = () => {
       narrativeRecovery = false;
@@ -1456,7 +1456,7 @@
       case 'image': return { ...common, src: '', caption: '' };
       case 'video': return { ...common, url: '', caption: '' };
       case 'separator': return { ...common, style: 'ornament' };
-      case 'gallery': return { ...common, photos: [] };
+      case 'gallery': return { ...common, title: '', description: '', galleryMode: 'mosaic', photos: [] };
       case 'quote': return { ...common, text: '', credit: '' };
       case 'insight': return { ...common, theme: 'curiosita', title: '', text: '' };
       case 'route': return { ...common, title: '', caption: '', segments: [] };
@@ -1541,38 +1541,43 @@
   }
 
 
+  const activeNarrativeUploads=new Set();
   async function uploadNarrativeImages(files,blockId,target) {
     if(!isEditor()||!state.current)return;
     const storyId=state.current.id;
     const block=state.current.blocks.find(b=>b.id===blockId);
     if(!block)return;
-    const batch=Array.from(files||[]).slice(0,12);
-    let uploaded=0;
+    const key=storyId+':'+blockId;
+    if(activeNarrativeUploads.has(key)){notice('Caricamento già in corso per questo elemento.');return;}
+    const batch=Array.from(files||[]);
+    if(!batch.length)return;
+    const active=()=>state.current?.id===storyId&&state.current.blocks.includes(block);
+    let uploaded=0, failed=0,lastError='';
+    activeNarrativeUploads.add(key);
     try {
-      for(const file of batch) {
-        if(!file?.type?.startsWith('image/'))throw new Error('Seleziona soltanto fotografie.');
-        if(state.current?.id!==storyId)return;
-        if(target==='gallery'&&(block.photos?.length||0)>=12)break;
-        setSaveStatus('Caricamento fotografia '+(uploaded+1)+'/'+batch.length+'…',true);
-        const jpeg=await imageToDataUrl(file);
-        const src=await uploadImageData(jpeg,storyId);
-        if(state.current?.id!==storyId)return;
-        if(target==='gallery'){
-          block.photos=Array.isArray(block.photos)?block.photos:[];
-          block.photos.push({src,caption:''});
-        }else if(target==='before'||target==='after')block[target]=src;
-        else if(target==='chapter')block.src=src;
-        uploaded++;queueSave();
+      for(const [index,file] of batch.entries()) {
+        if(!active())break;
+        try{
+          setSaveStatus('Caricamento fotografia '+(index+1)+'/'+batch.length+'…',true);
+          const jpeg=await imageToDataUrl(file);
+          if(!active())break;
+          const src=await uploadImageData(jpeg,storyId);
+          if(!active())break;
+          if(target==='gallery'){
+            block.photos=Array.isArray(block.photos)?block.photos:[];
+            block.photos.push({src,caption:''});
+          }else if(target==='before'||target==='after')block[target]=src;
+          else if(target==='chapter')block.src=src;
+          uploaded++;queueSave();
+        }catch(error){failed++;lastError=error.message||'Errore di caricamento';console.error('Fotografia narrativa:',error);}
       }
-      if(state.current?.id===storyId){
+      if(active()){
         renderBlocks();
-        if(uploaded){if(await saveNow())notice(uploaded+' fotografie caricate.');}
-        else notice('Nessuna fotografia aggiunta (massimo 12 nella galleria).');
+        const saved=uploaded?await saveNow():true;
+        if(!uploaded)setSaveStatus(state.dirty?'Modifiche da salvare…':'Salvataggio completato');
+        if(saved)notice(uploaded+' fotografie caricate.'+(failed?' '+failed+' non riuscite: '+lastError:''));
       }
-    }catch(error){
-      console.error('Fotografia narrativa:',error);
-      if(state.current?.id===storyId){renderBlocks();notice(error.message||'Caricamento non riuscito.');}
-    }
+    }finally{activeNarrativeUploads.delete(key);}
   }
 
   async function upload3DModel(file, blockId) {
@@ -1659,8 +1664,13 @@
       if (item.type === 'video') { block.url = (youtubeId(item.url) || imageKitVideoUrl(item.url)) ? asText(item.url, 500) : ''; block.caption = asText(item.caption, 1000); }
       if (item.type === 'separator') block.style = ['line', 'ornament', 'dots'].includes(item.style) ? item.style : 'ornament';
 
-      if (item.type === 'gallery') block.photos = (Array.isArray(item.photos) ? item.photos : []).slice(0,12)
-        .map(p => ({src:imageUrl(p?.src),caption:asText(p?.caption,500)})).filter(p=>p.src);
+      if (item.type === 'gallery') {
+        block.title=asText(item.title,180);
+        block.description=asText(item.description,2000);
+        block.galleryMode=['mosaic','carousel','album'].includes(item.galleryMode)?item.galleryMode:'carousel';
+        block.photos=(Array.isArray(item.photos)?item.photos:[])
+          .map(p=>({src:imageUrl(p?.src),caption:asText(p?.caption,500)})).filter(p=>p.src);
+      }
       if (item.type === 'quote') {block.text=asText(item.text,5000);block.credit=asText(item.credit,250);}
       if (item.type === 'insight') {
         block.theme=['geologia','storia','natura','curiosita','nota'].includes(item.theme)?item.theme:'curiosita';
@@ -1758,6 +1768,9 @@
     for (const block of story.blocks) {
       if (block.type === 'image' && String(block.src || '').startsWith('data:image/')) {
         block.src = await uploadImageData(block.src, story.id);
+      }
+      if (block.type === 'gallery') for (const photo of block.photos || []) {
+        if (String(photo.src || '').startsWith('data:image/')) photo.src=await uploadImageData(photo.src,story.id);
       }
     }
   }
