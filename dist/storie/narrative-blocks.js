@@ -311,7 +311,55 @@
     root.append(overlay);
     return root;
   }
-  const previews={gallery:showGallery,quote:showQuote,insight:showInsight,route:showRoute,compare:showCompare,timeline:showTimeline,chapter:showChapter};
+  const factPresets = {
+    comune:[['Popolazione','abitanti'],['Superficie comunale','km²'],['Densità abitativa','ab./km²'],['Altitudine sede comunale','m s.l.m.']],
+    grotta:[['Sviluppo','m'],['Dislivello','m'],['Litologia','']],
+    montagna:[['Altitudine','m s.l.m.'],['Prominenza','m'],['Geologia','']],
+    museo:[['Inaugurazione',''],['Tipologia',''],['Collezioni','']],
+    lago:[['Superficie','km²'],['Profondità massima','m'],['Volume','m³']],
+    archeologia:[['Periodo',''],['Cultura',''],['Datazione','']]
+  };
+  function factText(value){return String(value??'').trim();}
+  function factSourceUrl(value){
+    try{const u=new URL(factText(value));return ['https:','http:'].includes(u.protocol)?u.href:'';}catch{return '';}
+  }
+  function showGeoFacts(block,ctx) {
+    const root=$('section','geo-facts-card');
+    const title=factText(block.title),subtitle=factText(block.subtitle);
+    const rows=(Array.isArray(block.facts)?block.facts:[]).filter(f=>f&&factText(f.label)&&factText(f.value));
+    const head=$('header','geo-facts-header');
+    head.append($('span','geo-facts-kicker','SCHEDA GEOGRAFICA'));
+    if(title)head.append($('h3','geo-facts-title',title));
+    if(subtitle)head.append($('p','geo-facts-subtitle',subtitle));
+    root.append(head);
+    if(rows.length){
+      const data=$('dl','geo-facts-data'+(block.factLayout==='table'?' geo-facts-table':' geo-facts-grid'));
+      rows.forEach(row=>{
+        const item=$('div','geo-facts-item');
+        const label=$('dt','geo-facts-label',factText(row.label));
+        const value=$('dd','geo-facts-value');
+        value.append($('span','geo-facts-number',factText(row.value)));
+        if(factText(row.unit))value.append($('span','geo-facts-unit',factText(row.unit)));
+        item.append(label,value);data.append(item);
+      });
+      root.append(data);
+    }else if(!ctx.isPreview)root.append($('div','narrative-empty','Inserisci almeno un indicatore con etichetta e valore.'));
+    const source=factText(block.source),url=factSourceUrl(block.sourceUrl),date=factText(block.referenceDate),notes=factText(block.notes);
+    if(source||url||date||notes){
+      const foot=$('footer','geo-facts-footer');
+      if(source||url){
+        const line=$('p','geo-facts-source');line.append($('strong','','Fonte: '));
+        if(url){const a=$('a','',source||url);a.href=url;a.target='_blank';a.rel='noopener noreferrer';line.append(a);}
+        else line.append(document.createTextNode(source));
+        foot.append(line);
+      }
+      if(date){const line=$('p','');line.append($('strong','','Dati riferiti a: '),document.createTextNode(date));foot.append(line);}
+      if(notes)foot.append($('p','geo-facts-notes',notes));
+      root.append(foot);
+    }
+    return root;
+  }
+  const previews={geoFacts:showGeoFacts,gallery:showGallery,quote:showQuote,insight:showInsight,route:showRoute,compare:showCompare,timeline:showTimeline,chapter:showChapter};
 
   function render(block,preview,ctx) {
     const root=$('div','narrative-root narrative-'+block.type);
@@ -367,6 +415,50 @@
             controls.append(up,down,remove);
             card.append(caption,controls);list.append(card);
           });
+          break;
+        }
+        case 'geoFacts': {
+          block.facts=Array.isArray(block.facts)?block.facts.filter(f=>f&&typeof f==='object'):[];
+          field('NOME DEL LUOGO / TITOLO','title',{placeholder:'Es. Ulassai'});
+          field('SOTTOTITOLO / CONTESTO','subtitle',{placeholder:'Es. Sardegna · Ogliastra'});
+          edit.append(textField('VISUALIZZAZIONE',block.factLayout==='table'?'table':'cards',value=>{block.factLayout=value;ctx.save();refresh();},{select:[['cards','Scheda a riquadri'],['table','Tabella compatta']],commit:true}));
+          const tools=$('div','geo-facts-editor-tools');
+          let preset='comune';
+          tools.append(textField('MODELLO FACOLTATIVO',preset,value=>{preset=value;},{select:[['comune','Comune'],['grotta','Grotta'],['montagna','Montagna'],['museo','Museo'],['lago','Lago'],['archeologia','Sito archeologico']],commit:true}));
+          tools.append(button('＋ Aggiungi campi del modello',()=>{
+            const existing=new Set(block.facts.map(f=>factText(f.label).toLocaleLowerCase('it')));
+            const newRows=factPresets[preset].filter(([label])=>!existing.has(label.toLocaleLowerCase('it'))).map(([label,unit])=>({label,value:'',unit}));
+            if(!newRows.length){ctx.notice('I campi del modello sono già presenti.');return;}
+            block.facts=block.facts.filter(f=>factText(f.label)||factText(f.value)||factText(f.unit)).concat(newRows);
+            ctx.save();refreshAll();
+          }));
+          edit.append(tools);
+          const list=$('div','geo-facts-editor-list');
+          block.facts.forEach((fact,i)=>{
+            const row=$('div','geo-facts-editor-row');
+            const fields=$('div','geo-facts-editor-fields');
+            [['INDICATORE','label','Es. Superficie'],['VALORE','value','Es. 122,42'],['UNITÀ','unit','Es. km²']].forEach(([label,key,placeholder])=>{
+              fields.append(textField(label,fact[key],value=>{fact[key]=value;ctx.save();refresh();},{placeholder}));
+            });
+            const controls=$('div','geo-facts-row-controls');
+            const move=delta=>{
+              const j=i+delta;if(j<0||j>=block.facts.length)return;
+              [block.facts[i],block.facts[j]]=[block.facts[j],block.facts[i]];
+              ctx.save();refreshAll();
+            };
+            const up=button('↑',()=>move(-1),'narrative-mini-button'),down=button('↓',()=>move(1),'narrative-mini-button');
+            up.disabled=i===0;down.disabled=i===block.facts.length-1;
+            const remove=button('×',()=>{block.facts.splice(i,1);ctx.save();refreshAll();},'narrative-mini-button');
+            up.setAttribute('aria-label','Sposta indicatore '+(i+1)+' su');
+            down.setAttribute('aria-label','Sposta indicatore '+(i+1)+' giù');
+            remove.setAttribute('aria-label','Elimina indicatore '+(i+1));
+            controls.append(up,down,remove);row.append(fields,controls);list.append(row);
+          });
+          edit.append(list,button('＋ Aggiungi indicatore',()=>{block.facts.push({label:'',value:'',unit:''});ctx.save();refreshAll();}));
+          field('FONTE DEI DATI','source',{placeholder:'Es. ISTAT – Popolazione residente'});
+          field('LINK ALLA FONTE (FACOLTATIVO)','sourceUrl',{type:'url',placeholder:'https://…'});
+          field('DATA O ANNO DI RIFERIMENTO','referenceDate',{placeholder:'Es. 1 gennaio 2026'});
+          field('NOTE / METODOLOGIA','notes',{multiline:true,rows:2,placeholder:'Es. Densità calcolata come popolazione/superficie.'});
           break;
         }
         case 'quote': field('CITAZIONE','text',{multiline:true,rows:3,placeholder:'Una frase che resta…'});field('FONTE O FIRMA','credit',{placeholder:'Autore, luogo o data'});break;

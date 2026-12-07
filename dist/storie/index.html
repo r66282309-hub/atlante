@@ -12,15 +12,15 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
     <link rel="stylesheet" href="../styles.css" />
     <link rel="stylesheet" href="../auth.css?v=20261205-nav-photo" />
-    <link rel="stylesheet" href="./stories.css?v=20261207-galleries" />
+    <link rel="stylesheet" href="./stories.css?v=20261207-geofacts" />
     <script defer src="../config.js"></script>
     <script defer src="../auth.js?v=20261205-nav-photo"></script>
     <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
     <script defer src="./rich-editor.js?v=20261111-formatfix"></script>
-    <script defer src="./narrative-blocks.js?v=20261207-galleries"></script>
+    <script defer src="./narrative-blocks.js?v=20261207-geofacts"></script>
     <script type="importmap">{"imports":{"three":"https://esm.sh/three@0.180.0","three/addons/":"https://esm.sh/three@0.180.0/examples/jsm/"}}</script>
     <script defer src="./atlas-3d.js?v=20261122-earth2"></script>
-    <script defer src="./stories.js?v=20261207-galleries"></script>
+    <script defer src="./stories.js?v=20261207-geofacts"></script>
   <link rel="stylesheet" href="./atlas-3d.css?v=20261122-anchor2" />
   </head>
   <body class="story-body">
@@ -134,6 +134,7 @@
             <button type="button" data-add="model3d"><span class="picker-icon map-icon">⬡</span><span><strong>Modello 3D</strong><small>GLB e coordinate geografiche</small></span><span class="picker-plus">＋</span></button>
             <button type="button" data-add="map"><span class="picker-icon map-icon">◇</span><span><strong>Mini-mappa</strong><small>Cartografia Leaflet</small></span><span class="picker-plus">＋</span></button>
             <button type="button" data-add="gallery"><span class="picker-icon gallery-icon">▤</span><span><strong>Galleria</strong><small>Mosaico, carosello o album fotografico</small></span><span class="picker-plus">＋</span></button>
+            <button type="button" data-add="geoFacts"><span class="picker-icon geo-facts-icon">▦</span><span><strong>Scheda geografica</strong><small>Indicatori, unità e fonte dei dati</small></span><span class="picker-plus">＋</span></button>
             <button type="button" data-add="quote"><span class="picker-icon quote-icon">❝</span><span><strong>Citazione</strong><small>Frasi e riflessioni in evidenza</small></span><span class="picker-plus">＋</span></button>
             <button type="button" data-add="insight"><span class="picker-icon insight-icon">◈</span><span><strong>Approfondimento</strong><small>Geologia, storia e curiosità</small></span><span class="picker-plus">＋</span></button>
             <button type="button" data-add="route"><span class="picker-icon route-icon">⌁</span><span><strong>Percorso</strong><small>Traccia GPX o GeoJSON</small></span><span class="picker-plus">＋</span></button>
@@ -168,6 +169,7 @@
         <button type="button" data-add="model3d"><span>⬡</span>Modello 3D</button>
         <button type="button" data-add="map"><span>◇</span>Mini-mappa</button>
         <button type="button" data-add="gallery"><span>▤</span>Galleria</button>
+        <button type="button" data-add="geoFacts"><span>▦</span>Scheda geografica</button>
         <button type="button" data-add="quote"><span>❝</span>Citazione</button>
         <button type="button" data-add="insight"><span>◈</span>Approfondimento</button>
         <button type="button" data-add="route"><span>⌁</span>Percorso</button>

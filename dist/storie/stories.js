@@ -3,9 +3,9 @@
 
   const $ = id => document.getElementById(id);
   const config = window.ATLAS_CONFIG;
-  const TYPES = ['heading', 'paragraph', 'waypoint', 'image', 'video', 'separator', 'map', 'gallery', 'quote', 'insight', 'route', 'compare', 'timeline', 'chapter', 'model3d'];
-  const TYPE_NAMES = { heading: 'Titolo', paragraph: 'Testo', waypoint: 'Waypoint', image: 'Fotografia', video: 'Video', separator: 'Separatore', map: 'Mini-mappa', gallery: 'Galleria', quote: 'Citazione', insight: 'Approfondimento', route: 'Percorso', compare: 'Prima / dopo', timeline: 'Linea del tempo', chapter: 'Capitolo immersivo', model3d: 'Modello 3D' };
-  const TYPE_ICONS = { heading: 'T', paragraph: '≡', waypoint: '⌖', image: '▧', video: '▶', separator: '✳', map: '◇', gallery: '▤', quote: '❝', insight: '◈', route: '⌁', compare: '◫', timeline: '◷', chapter: '▣', model3d: '⬡' };
+  const TYPES = ['heading', 'paragraph', 'waypoint', 'image', 'video', 'separator', 'map', 'gallery', 'geoFacts', 'quote', 'insight', 'route', 'compare', 'timeline', 'chapter', 'model3d'];
+  const TYPE_NAMES = { heading: 'Titolo', paragraph: 'Testo', waypoint: 'Waypoint', image: 'Fotografia', video: 'Video', separator: 'Separatore', map: 'Mini-mappa', gallery: 'Galleria', geoFacts: 'Scheda geografica', quote: 'Citazione', insight: 'Approfondimento', route: 'Percorso', compare: 'Prima / dopo', timeline: 'Linea del tempo', chapter: 'Capitolo immersivo', model3d: 'Modello 3D' };
+  const TYPE_ICONS = { heading: 'T', paragraph: '≡', waypoint: '⌖', image: '▧', video: '▶', separator: '✳', map: '◇', gallery: '▤', geoFacts: '▦', quote: '❝', insight: '◈', route: '⌁', compare: '◫', timeline: '◷', chapter: '▣', model3d: '⬡' };
   const state = { stories: [], current: null, waypoints: [], localStories: [], preview: false, maps: [], saveTimer: null, savingPromise: null, dirty: false, revision: 0, pendingImageId: null, storageError: false };
   let editorInitialized = false;
   let authChecked = false;
@@ -820,6 +820,7 @@
       case 'video': return block.caption || 'Video';
       case 'separator': return 'Separatore · ' + ({ line: 'Linea', ornament: 'Ornamento', dots: 'Puntini' }[block.style] || 'Ornamento');
       case 'gallery': return (block.title || 'Galleria') + ' · ' + (block.photos?.length || 0) + ' foto';
+      case 'geoFacts': return block.title || 'Scheda geografica';
       case 'quote': return (block.text || '').slice(0,35) || 'Citazione';
       case 'insight': return block.title || 'Approfondimento';
       case 'route': return block.title || 'Percorso';
@@ -1260,6 +1261,7 @@
         break;
       }
       case 'gallery':
+      case 'geoFacts':
       case 'quote':
       case 'insight':
       case 'route':
@@ -1355,7 +1357,7 @@
     if (narrativeRecovery) return false;
     narrativeRecovery = true;
     const script = document.createElement('script');
-    script.src = './narrative-blocks.js?v=20261207-galleries';
+    script.src = './narrative-blocks.js?v=20261207-geofacts';
     script.async = true;
     script.onload = () => {
       narrativeRecovery = false;
@@ -1457,6 +1459,7 @@
       case 'video': return { ...common, url: '', caption: '' };
       case 'separator': return { ...common, style: 'ornament' };
       case 'gallery': return { ...common, title: '', description: '', galleryMode: 'mosaic', photos: [] };
+      case 'geoFacts': return { ...common, title: '', subtitle: '', factLayout: 'cards', facts: [{label:'',value:'',unit:''}], source: '', sourceUrl: '', referenceDate: '', notes: '' };
       case 'quote': return { ...common, text: '', credit: '' };
       case 'insight': return { ...common, theme: 'curiosita', title: '', text: '' };
       case 'route': return { ...common, title: '', caption: '', segments: [] };
@@ -1670,6 +1673,18 @@
         block.galleryMode=['mosaic','carousel','album'].includes(item.galleryMode)?item.galleryMode:'carousel';
         block.photos=(Array.isArray(item.photos)?item.photos:[])
           .map(p=>({src:imageUrl(p?.src),caption:asText(p?.caption,500)})).filter(p=>p.src);
+      }
+      if (item.type === 'geoFacts') {
+        block.title=asText(item.title,180);
+        block.subtitle=asText(item.subtitle,250);
+        block.factLayout=item.factLayout==='table'?'table':'cards';
+        block.facts=(Array.isArray(item.facts)?item.facts:[]).filter(f=>f&&typeof f==='object')
+          .map(f=>({label:asText(f.label,160),value:asText(f.value,400),unit:asText(f.unit,80)}));
+        block.source=asText(item.source,1000);
+        block.sourceUrl='';
+        try { const u=new URL(String(item.sourceUrl||''));if(['https:','http:'].includes(u.protocol))block.sourceUrl=u.href; } catch {}
+        block.referenceDate=asText(item.referenceDate,120);
+        block.notes=asText(item.notes,2000);
       }
       if (item.type === 'quote') {block.text=asText(item.text,5000);block.credit=asText(item.credit,250);}
       if (item.type === 'insight') {
