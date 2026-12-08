@@ -33,6 +33,7 @@
       area: String(row.area || ''), category: labels[row.category] ? row.category : 'natura',
       lat, lon, visited_at: row.visited_at || null,
       description: String(row.description || 'Nessuna descrizione disponibile.'),
+      owner_id: row.owner_id || null, wmsInfo: Array.isArray(row.wms_info) ? row.wms_info : [],
       photoPaths: photos.slice(),
       published: Boolean(row.published),
       photos: photos.map(photo => {
@@ -235,6 +236,51 @@
     }
   }
 
+
+  function maySaveWms(place) {
+    return Boolean(window.atlasAuth?.editor && window.atlasAuth?.user && supabase && place && !place.demo && (!place.owner_id || place.owner_id === window.atlasAuth.user.id));
+  }
+  async function changeSavedWms(id, mutate) {
+    const place=state.all.find(p=>p.id===id);
+    if(!maySaveWms(place))throw Error('Non hai i permessi per modificare questo waypoint.');
+    const table=supabase.from(config.supabase.table);
+    const {data:old,error:readError}=await table.select('wms_info,updated_at').eq('id',id).single();
+    if(readError)throw readError;
+    const updated=mutate(Array.isArray(old.wms_info)?old.wms_info:[]);
+    if(updated.length>50)throw Error('Massimo 50 schede per waypoint.');
+    const {data,error}=await supabase.from(config.supabase.table).update({wms_info:updated,updated_at:new Date().toISOString()}).eq('id',id).eq('updated_at',old.updated_at).select('wms_info').maybeSingle();
+    if(error)throw error;
+    if(!data)throw Error('Modifica non eseguita: verifica i permessi o riprova dopo un aggiornamento concorrente.');
+    place.wmsInfo=data.wms_info;
+    if(state.selectedId===id)renderSavedWms(place);
+  }
+  function renderSavedWms(place) {
+    const root=$('detailWmsInfo');if(!root)return;
+    root.replaceChildren();
+    const entries=place.wmsInfo||[];
+    root.hidden=!entries.length;
+    if(!entries.length)return;
+    const heading=document.createElement('h3');heading.textContent='ⓘ INFORMAZIONI CARTOGRAFICHE';root.append(heading);
+    for(const entry of entries){
+      if(!entry||typeof entry!=='object')continue;
+      const details=document.createElement('details');details.className='atlas-saved-wms';
+      const summary=document.createElement('summary');summary.textContent=String(entry.layerName||'Informazione WMS');details.append(summary);
+      const meta=document.createElement('p');meta.className='atlas-layer-note';meta.textContent=[entry.layerId,entry.source,entry.queriedAt?new Date(entry.queriedAt).toLocaleString('it-IT'):'',Number.isFinite(entry.lat)&&Number.isFinite(entry.lon)?entry.lat.toFixed(6)+'°, '+entry.lon.toFixed(6)+'°':''].filter(Boolean).join(' · ');details.append(meta);
+      const dl=document.createElement('dl');dl.className='atlas-info-attrs';
+      for(const [key,val] of Object.entries(entry.attributes||{})){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=key;dd.textContent=val==null?'—':typeof val==='object'?JSON.stringify(val):String(val);dl.append(dt,dd);}
+      if(dl.childElementCount)details.append(dl);
+      if(entry.text){const pre=document.createElement('pre');pre.className='atlas-info-text';pre.textContent=entry.text;details.append(pre);}
+      if(entry.featureId){const idLabel=document.createElement('p');idLabel.className='atlas-layer-note';idLabel.textContent='ID elemento: '+entry.featureId;details.append(idLabel);}
+      if(maySaveWms(place)){const remove=document.createElement('button');remove.type='button';remove.className='atlas-layer-button';remove.textContent='Rimuovi scheda';remove.addEventListener('click',async()=>{if(!confirm('Rimuovere questa informazione cartografica dal waypoint?'))return;remove.disabled=true;try{await changeSavedWms(place.id,items=>items.filter(item=>item.id!==entry.id));showToast('Scheda rimossa.');}catch(e){showToast(e.message||'Errore');remove.disabled=false;}});details.append(remove);}
+      root.append(details);
+    }
+  }
+  async function saveWmsToWaypoint(id,entry){
+    const place=state.all.find(p=>p.id===id);
+    await changeSavedWms(id,items=>[...items,{...entry,id:crypto.randomUUID?.()||String(Date.now())}]);
+    showToast('Informazioni salvate in '+place.title+'.');
+  }
+
   function openPlace(id) {
     const place = state.all.find(item => item.id === id);
     if (!place || !state.visible.includes(place)) return;
@@ -247,6 +293,7 @@
     $('detailTitle').textContent = place.title;
     $('detailArea').textContent = place.area;
     $('detailDescription').textContent = place.description;
+    renderSavedWms(place);
     renderRelatedStories(place);
     $('detailCoords').textContent = `${place.lat.toFixed(5)}° N, ${place.lon.toFixed(5)}° E`;
     $('editPlaceButton').hidden = !(window.atlasAuth?.editor && !place.demo);
@@ -495,7 +542,7 @@
         await window.atlasAuth?.ready;
         supabase = window.atlasAuth?.client;
         if (!supabase) throw new Error('Client Supabase non disponibile');
-        let query = supabase.from(settings.table).select('id,title,area,category,lat,lon,visited_at,description,photos,published').order('visited_at', { ascending: false });
+        let query = supabase.from(settings.table).select('id,title,area,category,lat,lon,visited_at,description,photos,published,owner_id,wms_info').order('visited_at', { ascending: false });
         if (!window.atlasAuth?.editor) query = query.eq('published', true);
         const { data, error } = await query;
         if (error) throw error;
@@ -587,7 +634,7 @@
       layerManager?.setTable(attributesTable);
     } catch (error) { console.error('Strumenti GIS:',error); }
     try { spatialTools=window.AtlasSpatialTools?.mount({map,records:()=>state.visible,onSelect:id=>{layerManager?.ensureWaypoints();openPlace(id);},isPicking:()=>state.picking,cancelInfo:()=>wmsInfo?.close()}); } catch (error) { console.error('Analisi spaziale:',error); }
-    try { wmsInfo=window.AtlasWmsInfo?.mount({map,sources:()=>layerManager?.wmsSources()||[],cancelSpatial:()=>spatialTools?.cancel(),isPicking:()=>state.picking});layerManager?.setInfo(wmsInfo); } catch (error) { console.error('GetFeatureInfo:',error); }
+    try { wmsInfo=window.AtlasWmsInfo?.mount({map,sources:()=>layerManager?.wmsSources()||[],cancelSpatial:()=>spatialTools?.cancel(),isPicking:()=>state.picking,waypointTargets:()=>state.all.filter(maySaveWms),saveToWaypoint:saveWmsToWaypoint});layerManager?.setInfo(wmsInfo); } catch (error) { console.error('GetFeatureInfo:',error); }
     loadPlaces();
   }
 })();
