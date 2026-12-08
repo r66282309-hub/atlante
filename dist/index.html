@@ -16,7 +16,9 @@
     <script defer src="./config.js"></script>
     <script defer src="./auth.js?v=20261205-nav-photo"></script>
     <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-    <script defer src="./app.js?v=20261205-photo"></script>
+    <link rel="stylesheet" href="./layer-manager.css?v=20261208" />
+    <script defer src="./layer-manager.js?v=20261208"></script>
+    <script defer src="./app.js?v=20261208-layers"></script>
   </head>
   <body>
     <div class="app-shell">
@@ -87,10 +89,33 @@
         </div>
         <div class="map-floating-left"><div class="map-note"><span class="map-note-glyph">✳</span><div><strong>La mappa dei ricordi</strong><small>Seleziona un punto per aprire la sua storia.</small></div></div></div>
         <div class="map-tool-stack">
+          <button id="atlasLayersButton" type="button" title="Gestore dei layer" aria-label="Gestore dei layer" aria-controls="atlasLayersPanel" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m12 3 10 5-10 5L2 8l10-5Zm-10 9 10 5 10-5M2 16l10 5 10-5" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></svg></button>
           <button id="fitMapButton" type="button" title="Inquadra tutti i luoghi" aria-label="Inquadra tutti i luoghi"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 3H4a1 1 0 0 0-1 1v4m13-5h4a1 1 0 0 1 1 1v4M8 21H4a1 1 0 0 1-1-1v-4m13 5h4a1 1 0 0 0 1-1v-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button>
           <button id="locateButton" type="button" title="Mostra la mia posizione" aria-label="Mostra la mia posizione"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="7" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
         </div>
 
+
+        <section id="atlasLayersPanel" class="atlas-layers-panel" aria-label="Gestore dei layer" hidden>
+          <div class="atlas-layers-heading"><h2>Layer</h2><button type="button" data-layer-close aria-label="Chiudi gestore layer">×</button></div>
+          <p class="atlas-layer-note">Livelli aggiuntivi · archivio locale del browser. I waypoint e le geostorie non vengono modificati.</p>
+          <div class="atlas-layer-list" data-layer-list></div>
+          <label class="atlas-layer-import">＋ Importa GeoJSON, KML o GPX<input type="file" data-layer-file accept=".geojson,.json,.kml,.gpx" aria-label="Importa file geografico" /></label>
+          <details class="atlas-layer-service"><summary>＋ Aggiungi servizio cartografico</summary>
+            <form>
+              <label>Tipo di servizio<select data-layer-kind><option value="wms">WMS — mappa raster</option><option value="wfs">WFS — GetFeature GeoJSON</option></select></label>
+              <label>Nome (facoltativo)<input data-layer-name maxlength="120" placeholder="Es. Geologia della Sardegna" /></label>
+              <label>URL HTTPS<input data-layer-url type="url" required placeholder="https://…/wms" /></label>
+              <div class="atlas-layer-wms-options" data-layer-wms-options>
+                <label>Nome tecnico del layer<input data-layer-names required placeholder="es. workspace:layer" /></label>
+                <button class="atlas-layer-button" type="button" data-layer-capabilities>Leggi GetCapabilities</button><div data-layer-cap-list></div>
+                <label>Versione<select data-layer-version><option>1.1.1</option><option>1.3.0</option></select></label>
+                <label>Formato<select data-layer-format><option>image/png</option><option>image/jpeg</option></select></label>
+              </div>
+              <button type="submit">Aggiungi layer</button>
+            </form>
+          </details>
+          <p class="atlas-layer-status" data-layer-status role="status" aria-live="polite"></p>
+        </section>
         <section class="detail-panel" id="detailPanel" aria-label="Dettagli del luogo" aria-hidden="true">
           <button id="closeDetailButton" class="close-detail" type="button" aria-label="Chiudi dettagli">×</button>
           <div class="detail-photo" id="detailPhoto"><span class="detail-photo-tag">FOTO DIMOSTRATIVA</span></div>
