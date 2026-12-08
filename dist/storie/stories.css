@@ -537,3 +537,24 @@
 .geo-facts-editor-fields input{padding:7px 8px}
 @container(max-width:290px){.geo-facts-grid{grid-template-columns:1fr}.geo-facts-table .geo-facts-item{grid-template-columns:1fr}.geo-facts-table .geo-facts-value{justify-content:flex-start;text-align:left}}
 @media(max-width:450px){.geo-facts-editor-fields{grid-template-columns:1fr 1fr}.geo-facts-editor-fields .narrative-field:first-child{grid-column:1/-1}}
+
+/* Waypoint details — compact narrative cards and a dismissible dark modal. */
+.waypoint-detail-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.waypoint-detail-action{border:1px solid #a9bdaa;border-radius:6px;padding:7px 10px;background:transparent;color:#345f47;font:600 12px/1.3 "DM Sans",sans-serif;cursor:pointer;text-decoration:none}
+.waypoint-detail-action:hover{background:#dce9dc}.waypoint-detail-action:disabled{opacity:.35;cursor:default}
+.waypoint-detail-editor{display:grid;gap:10px;margin-top:12px;padding-top:10px;border-top:1px solid #dce6d9}
+.waypoint-detail-photo-list{display:grid;gap:7px}.waypoint-detail-photo-row{display:flex;align-items:center;gap:6px;min-width:0}
+.waypoint-detail-photo-row img{width:48px;height:40px;object-fit:cover;border-radius:5px}.waypoint-detail-photo-row input{min-width:0;flex:1}
+.waypoint-detail-photo-row button{padding:5px 8px;flex:none}
+.waypoint-detail-dialog{position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(900px,92vw);max-width:92vw;max-height:88dvh;overflow:auto;background:#111;color:#f5f5f5;border:1px solid #444;border-radius:14px;padding:clamp(12px,3vw,24px);box-shadow:0 12px 60px #0008}
+.waypoint-detail-dialog::backdrop{background:rgba(0,0,0,.68)}
+.waypoint-detail-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.waypoint-detail-header h2{color:#fff;margin:0;font:500 clamp(20px,3vw,30px)/1.2 Georgia,serif}
+.waypoint-detail-close,.waypoint-detail-nav{border:1px solid #777;border-radius:50%;background:#151515c9;color:#fff;cursor:pointer;width:40px;height:40px;flex:none;font:24px/1 sans-serif;display:grid;place-items:center}
+.waypoint-detail-frame{position:relative}.waypoint-detail-stage{display:grid;place-items:center;background:#080808;border-radius:7px;min-height:100px;touch-action:pan-y}
+.waypoint-detail-stage img{width:100%;height:auto;max-height:56dvh;object-fit:contain;display:block}
+.waypoint-detail-nav{position:absolute;top:50%;transform:translateY(-50%);z-index:1}.waypoint-detail-prev{left:8px}.waypoint-detail-next{right:8px}
+.waypoint-detail-caption,.waypoint-detail-counter{text-align:center;color:#ddd;margin:8px 0;font-size:13px}
+.waypoint-detail-dialog [hidden]{display:none!important}.waypoint-detail-text{margin-top:16px;overflow-wrap:anywhere}
+.waypoint-detail-text .preview-markdown,.waypoint-detail-text .preview-markdown p,.waypoint-detail-text .preview-markdown li,.waypoint-detail-text .preview-markdown h2,.waypoint-detail-text .preview-markdown h3{color:#eee}
+.waypoint-detail-text a{color:#b6dfbc}.waypoint-detail-dialog button:focus-visible,.waypoint-detail-action:focus-visible{outline:2px solid #b6dfbc;outline-offset:3px}
