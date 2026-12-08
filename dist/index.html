@@ -20,7 +20,9 @@
     <script defer src="./layer-manager.js?v=20261208-attributes"></script>
     <link rel="stylesheet" href="./attribute-table.css?v=20261208" />
     <script defer src="./attribute-table.js?v=20261208"></script>
-    <script defer src="./app.js?v=20261208-attributes"></script>
+    <link rel="stylesheet" href="./spatial-tools.css?v=20261208" />
+    <script defer src="./spatial-tools.js?v=20261208"></script>
+    <script defer src="./app.js?v=20261208-spatial"></script>
   </head>
   <body>
     <div class="app-shell">
@@ -93,6 +95,7 @@
         <div class="map-tool-stack">
           <button id="atlasLayersButton" type="button" title="Gestore dei layer" aria-label="Gestore dei layer" aria-controls="atlasLayersPanel" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m12 3 10 5-10 5L2 8l10-5Zm-10 9 10 5 10-5M2 16l10 5 10-5" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></svg></button>
           <button id="atlasAttributesButton" type="button" title="Tabella degli attributi" aria-label="Tabella degli attributi" aria-controls="atlasAttributesPanel" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M3 9h18M3 14h18M10 9v11" stroke="currentColor" stroke-width="1.5"/></svg></button>
+          <button id="atlasSpatialButton" type="button" title="Strumenti GIS" aria-label="Strumenti GIS" aria-controls="atlasSpatialPanel" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 16 16 3l5 5L8 21l-5-5Zm5-5 3 3m1-7 3 3m1-7 3 3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
           <button id="fitMapButton" type="button" title="Inquadra tutti i luoghi" aria-label="Inquadra tutti i luoghi"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 3H4a1 1 0 0 0-1 1v4m13-5h4a1 1 0 0 1 1 1v4M8 21H4a1 1 0 0 1-1-1v-4m13 5h4a1 1 0 0 0 1-1v-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button>
           <button id="locateButton" type="button" title="Mostra la mia posizione" aria-label="Mostra la mia posizione"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="7" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
         </div>
@@ -127,6 +130,17 @@
         </section>
 
 
+
+        <section id="atlasSpatialPanel" class="atlas-spatial-panel" aria-label="Strumenti GIS" hidden>
+          <div class="atlas-spatial-heading"><h2>Strumenti GIS</h2><button type="button" data-spatial-close aria-label="Chiudi strumenti GIS">×</button></div>
+          <label>Operazione<select data-spatial-mode><option value="distance">Misura distanza</option><option value="area">Misura superficie e perimetro</option><option value="azimuth">Misura azimut</option><option value="buffer">Buffer e prossimità</option><option value="select">Selezione con poligono</option></select></label>
+          <label data-spatial-radius-wrap hidden>Raggio buffer (m)<input data-spatial-radius type="number" min="1" max="100000" step="1" value="1000" /></label>
+          <div class="atlas-spatial-actions"><button type="button" class="atlas-layer-button" data-spatial-start>Inizia sulla mappa</button><button type="button" class="atlas-layer-button" data-spatial-undo>Annulla vertice</button><button type="button" class="atlas-layer-button" data-spatial-finish>Concludi</button><button type="button" class="atlas-layer-button" data-spatial-clear>Pulisci</button></div>
+          <p class="atlas-spatial-status" data-spatial-status role="status" aria-live="polite">Scegli Inizia sulla mappa.</p>
+          <div data-spatial-result></div><div class="atlas-spatial-list" data-spatial-list></div>
+          <div class="atlas-spatial-actions"><button type="button" class="atlas-layer-button" data-spatial-export>Geometria GeoJSON ↓</button><button type="button" class="atlas-layer-button" data-spatial-export-results hidden>Waypoint selezionati ↓</button></div>
+          <p class="atlas-layer-note">Misure approssimate sulla sfera terrestre. Azimut dal nord geografico. Selezione sui waypoint filtrati di Atlante; disegna poligoni semplici.</p>
+        </section>
         <section id="atlasAttributesPanel" class="atlas-attributes-panel" aria-label="Tabella degli attributi" hidden>
           <div class="atlas-attr-heading"><h2>Tabella degli attributi</h2><button type="button" data-attr-close aria-label="Chiudi tabella">×</button></div>
           <div class="atlas-attr-toolbar">
