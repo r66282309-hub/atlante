@@ -63,7 +63,7 @@ function mount({map,waypoints}){
  const panel=document.getElementById('atlasLayersPanel'),toggle=document.getElementById('atlasLayersButton');
  if(!panel||!toggle)return;
  const q=s=>panel.querySelector(s),list=q('[data-layer-list]'),status=q('[data-layer-status]'),form=q('form'),file=q('[data-layer-file]'),name=q('[data-layer-name]'),url=q('[data-layer-url]'),names=q('[data-layer-names]'),version=q('[data-layer-version]'),format=q('[data-layer-format]'),kind=q('[data-layer-kind]'),opts=q('[data-layer-wms-options]'),cap=q('[data-layer-capabilities]'),capList=q('[data-layer-cap-list]');
- let rows=[],wpVisible=true,busy=false,timer;
+ let rows=[],wpVisible=true,busy=false,timer;let table=null;
  const say=s=>{status.textContent=s;};
  function persist(){clearTimeout(timer);try{localStorage.setItem(KEY,JSON.stringify({wpVisible,layers:rows.map(r=>r.spec)}));return true;}catch{say('Archivio locale pieno o non disponibile. Modifiche valide solo per questa sessione.');return false;}}
  function delayed(){clearTimeout(timer);timer=setTimeout(persist,250);}
@@ -73,21 +73,22 @@ function mount({map,waypoints}){
  function style(s){return {color:s.color,weight:3,opacity:s.opacity,fillColor:s.color,fillOpacity:s.opacity*.28};}
  function popup(s,props){const root=el('div','atlas-layer-popup');root.append(el('strong','',s.name));const dl=el('dl');for(const [k,v] of Object.entries(props||{}).slice(0,80))dl.append(el('dt','',k),el('dd','',v===null?'—':(typeof v==='object'?JSON.stringify(v):String(v)).slice(0,1200)));root.append(dl);return root;}
  function make(s){
+  const features=[];
   const pane='atlas-layer-'+s.id,p=map.createPane(pane);p.style.zIndex='250';
   let layer;
   if(s.type==='wms'){
    layer=L.tileLayer.wms(endpoint(s.url,true).href,{layers:s.layers,version:s.version==='1.3.0'?'1.3.0':'1.1.1',format:s.format==='image/jpeg'?'image/jpeg':'image/png',transparent:s.format!=='image/jpeg',opacity:s.opacity,pane,maxZoom:map.getMaxZoom(),attribution:endpoint(s.url).hostname==='webgis.regione.sardegna.it'?'Regione Autonoma della Sardegna – <a href="https://www.sardegnageoportale.it/" target="_blank" rel="noopener">Sardegna Geoportale</a>':''});
    let errors=0;layer.on('loading',()=>{errors=0;});layer.on('tileerror',()=>{if(++errors===3)say('WMS '+s.name+': tile non disponibili. Verifica URL, nome layer ed EPSG:3857.');});
   }else{
-   layer=L.geoJSON(validate(s.data),{pane,style:()=>style(s),pointToLayer:(_,ll)=>L.circleMarker(ll,{pane,radius:6,...style(s),fillOpacity:s.opacity*.7}),onEachFeature:(f,l)=>l.bindPopup(()=>popup(s,f.properties),{maxWidth:320})});
+   layer=L.geoJSON(validate(s.data),{pane,style:()=>style(s),pointToLayer:(_,ll)=>L.circleMarker(ll,{pane,radius:6,...style(s),fillOpacity:s.opacity*.7}),onEachFeature:(f,l)=>{const id=features.length;features.push({id,properties:f.properties||{},geometry:f.geometry,layer:l});l.bindPopup(()=>popup(s,f.properties),{maxWidth:320});l.on('click',()=>table?.mapSelect(s.id,id));}});
   }
-  if(s.visible)layer.addTo(map);return {spec:s,layer,pane};
+  if(s.visible)layer.addTo(map);return {spec:s,layer,pane,features};
  }
  function order(){rows.forEach((r,i)=>{map.getPane(r.pane).style.zIndex=String(390-i);});}
  function repaint(r){if(r.spec.type==='wms')r.layer.setOpacity(r.spec.opacity);else r.layer.eachLayer(function apply(l){if(l.setStyle)l.setStyle({...style(r.spec),...(l instanceof L.CircleMarker?{fillOpacity:r.spec.opacity*.7}:{})});else if(l.eachLayer)l.eachLayer(apply);});}
  function remove(r){map.removeLayer(r.layer);rows=rows.filter(x=>x!==r);order();render();persist();}
  function render(){
-  list.replaceChildren();const wp=el('label','atlas-layer-waypoints'),wc=el('input');wc.type='checkbox';wc.checked=wpVisible;wc.addEventListener('change',()=>{wpVisible=wc.checked;if(wpVisible)waypoints.addTo(map);else map.removeLayer(waypoints);persist();});wp.append(wc,el('span','','Waypoint di Atlante'));list.append(wp);
+  list.replaceChildren();const wp=el('label','atlas-layer-waypoints'),wc=el('input');wc.type='checkbox';wc.checked=wpVisible;wc.addEventListener('change',()=>{wpVisible=wc.checked;if(wpVisible)waypoints.addTo(map);else map.removeLayer(waypoints);persist();});wp.append(wc,el('span','','Waypoint di Atlante'));list.append(wp,btn('Tabella waypoint',()=>{show(false);table?.open('waypoints');}));
   if(!rows.length)list.append(el('p','atlas-layer-note','Nessun layer aggiuntivo.'));
   rows.forEach((r,i)=>{
    const s=r.spec,card=el('div','atlas-layer-row'),top=el('div','atlas-layer-top'),label=el('label','atlas-layer-label'),visible=el('input');visible.type='checkbox';visible.checked=s.visible;
@@ -102,8 +103,10 @@ function mount({map,waypoints}){
    const up=btn('↑',()=>move(-1)),down=btn('↓',()=>move(1));up.title='Sposta sopra';down.title='Sposta sotto';up.disabled=i===0;down.disabled=i===rows.length-1;actions.append(up,down);
    if(s.type!=='wms')actions.append(btn('Inquadra',()=>{const b=r.layer.getBounds();if(b.isValid()){if(!s.visible){s.visible=true;r.layer.addTo(map);render();persist();}map.fitBounds(b,{padding:[35,35],maxZoom:17});}}));
    actions.append(btn('Rinomina',()=>{const n=window.prompt('Nome layer',s.name);if(n?.trim()){s.name=n.trim().slice(0,120);render();persist();}}),btn('Rimuovi',()=>{if(window.confirm('Rimuovere '+s.name+'?'))remove(r);}));
+   if(s.type!=='wms')actions.append(btn('Attributi',()=>{show(false);table?.open(s.id);}));
    card.append(actions);list.append(card);
   });
+  table?.refresh();
  }
  function add(s){if(rows.length>=MAX)throw Error('Massimo '+MAX+' layer aggiuntivi.');const r=make(s);rows.unshift(r);order();render();if(s.type!=='wms'){const b=r.layer.getBounds();if(b.isValid())map.fitBounds(b,{padding:[35,35],maxZoom:17});}if(persist())say('Layer aggiunto e salvato su questo browser.');}
  const base=n=>({id:uid(),name:n.trim().slice(0,120)||'Nuovo layer',visible:true,opacity:.85,color:colors[rows.length%colors.length]});
@@ -150,6 +153,10 @@ function mount({map,waypoints}){
 
  try{const c=JSON.parse(localStorage.getItem(KEY)||'null');if(c){wpVisible=c.wpVisible!==false;if(!wpVisible)map.removeLayer(waypoints);for(const s of (Array.isArray(c.layers)?c.layers:[]).slice(0,MAX)){try{if(!s||!['wms','vector'].includes(s.type))continue;rows.push(make({...s,id:uid(),name:String(s.name||'Layer').slice(0,120),visible:s.visible!==false,opacity:Number.isFinite(s.opacity)?Math.max(0,Math.min(1,s.opacity)):.85,color:/^#[0-9a-f]{6}$/i.test(s.color)?s.color:colors[0]}));}catch(e){say('Un layer salvato non è stato ripristinato.');console.warn(e);}}}}catch{say('Archivio locale non leggibile.');}
  order();render();
+ return {setTable:t=>{table=t;},ensureWaypoints:()=>{if(!wpVisible){wpVisible=true;waypoints.addTo(map);render();persist();}},vectorSources:()=>rows.filter(r=>r.spec.type!=='wms').map(r=>({id:r.spec.id,name:r.spec.name,records:r.features,select:record=>{
+  if(!r.spec.visible){r.spec.visible=true;r.layer.addTo(map);render();persist();}
+  const l=record.layer,b=l.getBounds?.();if(b?.isValid())map.fitBounds(b,{padding:[35,35],maxZoom:17});else if(l.getLatLng)map.setView(l.getLatLng(),Math.max(map.getZoom(),13));
+ }}))};
 }
 window.AtlasLayerManager={mount};
 })();
