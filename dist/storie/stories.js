@@ -905,7 +905,87 @@
     parent.append(caption);
   }
 
-  function waypointCard(point) {
+
+  const waypointDetailModes = [['none','Nessun approfondimento'],['story','Geostoria collegata'],['gallery','Galleria fotografica'],['text','Testo breve'],['both','Testo e galleria fotografica']];
+  const waypointDetailMode = block => waypointDetailModes.some(([key])=>key===block.detailMode)?block.detailMode:'none';
+  const waypointDetailPhotos = block => Array.isArray(block.detailPhotos)?block.detailPhotos.slice(0,5):[];
+  function waypointDetailButton(label,action,className='waypoint-detail-action'){
+    const button=document.createElement('button');button.type='button';button.className=className;button.textContent=label;button.addEventListener('click',action);return button;
+  }
+  function openWaypointDetail(block,point,trigger){
+    const mode=waypointDetailMode(block);
+    const photos=['gallery','both'].includes(mode)?waypointDetailPhotos(block).filter(p=>imageUrl(p?.src)):[];
+    const description=['text','both'].includes(mode)?String(block.detailText||'').trim():'';
+    if(!photos.length&&!description)return;
+    const dialog=document.createElement('dialog');dialog.className='waypoint-detail-dialog';dialog.setAttribute('aria-label',point?.title||'Approfondimento');
+    const header=document.createElement('header');header.className='waypoint-detail-header';
+    const title=document.createElement('h2');title.textContent=point?.title||'Approfondimento';
+    const close=waypointDetailButton('×',()=>dialog.close(),'waypoint-detail-close');close.setAttribute('aria-label','Chiudi approfondimento');
+    header.append(title,close);dialog.append(header);
+    if(photos.length){
+      let index=0,startX=null;
+      const frame=document.createElement('div');frame.className='waypoint-detail-frame';
+      const stage=document.createElement('div');stage.className='waypoint-detail-stage';
+      const caption=document.createElement('p');caption.className='waypoint-detail-caption';
+      const counter=document.createElement('p');counter.className='waypoint-detail-counter';counter.setAttribute('aria-live','polite');
+      const refresh=()=>{
+        const photo=photos[index],img=document.createElement('img');img.src=imageUrl(photo.src);img.alt=photo.caption||'Fotografia '+(index+1);img.draggable=false;
+        img.onerror=()=>{const p=document.createElement('p');p.textContent='Fotografia non disponibile';stage.replaceChildren(p);};
+        stage.replaceChildren(img);caption.textContent=photo.caption||'';caption.hidden=!photo.caption;counter.textContent=(index+1)+' / '+photos.length;
+      };
+      const move=delta=>{index=(index+delta+photos.length)%photos.length;refresh();};
+      frame.append(stage);
+      if(photos.length>1){
+        const prev=waypointDetailButton('‹',()=>move(-1),'waypoint-detail-nav waypoint-detail-prev');prev.setAttribute('aria-label','Foto precedente');
+        const next=waypointDetailButton('›',()=>move(1),'waypoint-detail-nav waypoint-detail-next');next.setAttribute('aria-label','Foto successiva');frame.append(prev,next);
+        stage.addEventListener('touchstart',e=>{startX=e.changedTouches[0]?.clientX??null;},{passive:true});
+        stage.addEventListener('touchend',e=>{if(startX===null)return;const delta=(e.changedTouches[0]?.clientX??startX)-startX;startX=null;if(Math.abs(delta)>45)move(delta<0?1:-1);},{passive:true});
+        stage.addEventListener('touchcancel',()=>{startX=null;});
+        dialog.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();move(e.key==='ArrowLeft'?-1:1);}});
+      }
+      dialog.append(frame,caption,counter);refresh();
+    }
+    if(description){const text=document.createElement('div');text.className='waypoint-detail-text';text.append(renderMarkdown(description));dialog.append(text);}
+    let outside=false;
+    dialog.addEventListener('pointerdown',e=>{outside=e.target===dialog;});
+    dialog.addEventListener('click',e=>{if(!outside||e.target!==dialog)return;const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();});
+    dialog.addEventListener('close',()=>{dialog.remove();if(trigger.isConnected)trigger.focus();},{once:true});
+    document.body.append(dialog);dialog.showModal();close.focus();
+  }
+  function renderWaypointDetailEditor(block){
+    const panel=document.createElement('div');panel.className='waypoint-detail-editor';
+    const mode=waypointDetailMode(block);
+    panel.append(makeControl('APPROFONDIMENTO (FACOLTATIVO)',{kind:'select',value:mode,options:waypointDetailModes.map(([value,label])=>({value,label})),onChange:value=>{block.detailMode=value;queueSave();renderBlocks();}}));
+    if(mode==='story'){
+      const options=[{value:'',label:'Scegli una geostoria pubblicata…'},...state.stories.filter(s=>s.published&&s.id!==state.current.id).map(s=>({value:s.id,label:s.title}))];
+      if(block.detailStoryId&&!options.some(o=>o.value===block.detailStoryId))options.push({value:block.detailStoryId,label:'Geostoria non disponibile o non pubblicata'});
+      panel.append(makeControl('GEOSTORIA COLLEGATA',{kind:'select',value:block.detailStoryId||'',options,onChange:value=>{block.detailStoryId=value;queueSave();renderBlocks();}}));
+    }
+    if(['text','both'].includes(mode))panel.append(makeControl('TESTO BREVE (MARKDOWN)',{kind:'textarea',rows:4,value:block.detailText||'',placeholder:'Racconta qualcosa in più su questo luogo…',onChange:value=>{block.detailText=value.slice(0,10000);queueSave();}}));
+    if(['gallery','both'].includes(mode)){
+      block.detailPhotos=waypointDetailPhotos(block);
+      const list=document.createElement('div');list.className='waypoint-detail-photo-list';
+      const hint=document.createElement('p');hint.className='gallery-edit-hint';hint.textContent=block.detailPhotos.length+' / 5 fotografie · consigliate 3–5';
+      const input=document.createElement('input');input.type='file';input.accept='image/*';input.multiple=true;input.hidden=true;
+      const upload=waypointDetailButton('＋ Carica fotografie',()=>input.click(),'upload-button');upload.disabled=block.detailPhotos.length>=5;
+      input.addEventListener('change',()=>{if(input.files?.length)void uploadNarrativeImages([...input.files],block.id,'waypointDetail');input.value='';});
+      panel.append(hint,upload,input,list);
+      block.detailPhotos.forEach((photo,i)=>{
+        const row=document.createElement('div');row.className='waypoint-detail-photo-row';
+        const img=document.createElement('img');img.src=imageUrl(photo.src);img.alt='Foto '+(i+1);
+        const caption=document.createElement('input');caption.className='block-input';caption.placeholder='Didascalia (facoltativa)';caption.setAttribute('aria-label','Didascalia foto '+(i+1));caption.value=photo.caption||'';
+        caption.addEventListener('input',()=>{photo.caption=caption.value.slice(0,500);queueSave();});
+        const move=delta=>{const j=i+delta;if(j<0||j>=block.detailPhotos.length)return;[block.detailPhotos[i],block.detailPhotos[j]]=[block.detailPhotos[j],block.detailPhotos[i]];queueSave();renderBlocks();};
+        const up=waypointDetailButton('↑',()=>move(-1));up.disabled=i===0;up.setAttribute('aria-label','Sposta foto su');
+        const down=waypointDetailButton('↓',()=>move(1));down.disabled=i===block.detailPhotos.length-1;down.setAttribute('aria-label','Sposta foto giù');
+        const remove=waypointDetailButton('×',()=>{block.detailPhotos.splice(i,1);queueSave();renderBlocks();});remove.setAttribute('aria-label','Rimuovi foto');
+        row.append(img,caption,up,down,remove);list.append(row);
+      });
+    }
+    return panel;
+  }
+
+  function waypointCard(point, block) {
     const card = document.createElement('div');
     card.className = 'waypoint-embed';
     const image = document.createElement('div');
@@ -926,7 +1006,16 @@
     link.href = point ? `../?waypoint=${encodeURIComponent(point.id)}` : '../';
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
-    body.append(tag, title, area, link);
+    const actions=document.createElement('div');actions.className='waypoint-detail-actions';actions.append(link);
+    if(block){
+      const mode=waypointDetailMode(block);
+      const linked=mode==='story'&&state.stories.find(s=>s.id===block.detailStoryId&&s.published);
+      if(linked){const a=document.createElement('a');a.className='waypoint-detail-action';a.textContent='Apri geostoria ↗';a.href='?story='+encodeURIComponent(linked.id);actions.append(a);}
+      else if((['gallery','both'].includes(mode)&&waypointDetailPhotos(block).some(p=>imageUrl(p?.src)))||(['text','both'].includes(mode)&&String(block.detailText||'').trim())){
+        const trigger=waypointDetailButton('Approfondisci +',()=>openWaypointDetail(block,point,trigger));actions.append(trigger);
+      }
+    }
+    body.append(tag, title, area, actions);
     card.append(image, body);
     return card;
   }
@@ -1214,9 +1303,12 @@
           const options = [{ value: '', label: 'Scegli un waypoint…' }, ...state.waypoints.map(item => ({ value: String(item.id), label: `${item.title} · ${item.area || 'Atlante'}` }))];
           content.append(makeControl('COLLEGA UN LUOGO DALL’ATLANTE', { kind: 'select', value: block.waypointId || '', options, onChange: value => { block.waypointId = value; queueSave(); renderBlocks(); } }));
         }
-        content.append(waypointCard(point));
+        content.append(waypointCard(point,block));
         if (preview) appendCaption(content, block.caption);
-        else content.append(makeControl('DIDASCALIA (FACOLTATIVA)', { value: block.caption, placeholder: 'Perché è importante questa tappa?', onChange: value => { block.caption = value; queueSave(); } }));
+        else {
+          content.append(makeControl('DIDASCALIA (FACOLTATIVA)', { value: block.caption, placeholder: 'Perché è importante questa tappa?', onChange: value => { block.caption = value; queueSave(); } }));
+          content.append(renderWaypointDetailEditor(block));
+        }
         break;
       }
       case 'image': {
@@ -1454,7 +1546,7 @@
     switch (type) {
       case 'heading': return { ...common, text: 'Una nuova sezione' };
       case 'paragraph': return { ...common, text: '' };
-      case 'waypoint': return { ...common, waypointId: String(state.waypoints[0]?.id || ''), caption: '' };
+      case 'waypoint': return { ...common, waypointId: String(state.waypoints[0]?.id || ''), caption: '', detailMode:'none', detailText:'', detailStoryId:'', detailPhotos:[] };
       case 'image': return { ...common, src: '', caption: '' };
       case 'video': return { ...common, url: '', caption: '' };
       case 'separator': return { ...common, style: 'ornament' };
@@ -1552,7 +1644,13 @@
     if(!block)return;
     const key=storyId+':'+blockId;
     if(activeNarrativeUploads.has(key)){notice('Caricamento già in corso per questo elemento.');return;}
-    const batch=Array.from(files||[]);
+    let batch=Array.from(files||[]);
+    if(target==='waypointDetail'){
+      block.detailPhotos=waypointDetailPhotos(block);
+      const available=5-block.detailPhotos.length;
+      if(batch.length>available)notice('Massimo 5 fotografie per approfondimento.');
+      batch=batch.slice(0,available);
+    }
     if(!batch.length)return;
     const active=()=>state.current?.id===storyId&&state.current.blocks.includes(block);
     let uploaded=0, failed=0,lastError='';
@@ -1569,6 +1667,9 @@
           if(target==='gallery'){
             block.photos=Array.isArray(block.photos)?block.photos:[];
             block.photos.push({src,caption:''});
+          }else if(target==='waypointDetail'){
+            if(block.detailPhotos.length>=5)break;
+            block.detailPhotos.push({src,caption:''});
           }else if(target==='before'||target==='after')block[target]=src;
           else if(target==='chapter')block.src=src;
           uploaded++;queueSave();
@@ -1662,7 +1763,11 @@
       const block = defaultBlock(item.type);
       block.layout = normalizeBlockLayout(item.layout);
       if (['heading', 'paragraph'].includes(item.type)) block.text = asText(item.text);
-      if (item.type === 'waypoint') { block.waypointId = asText(item.waypointId, 100); block.caption = asText(item.caption, 1000); }
+      if (item.type === 'waypoint') {
+        block.waypointId = asText(item.waypointId, 100); block.caption = asText(item.caption, 1000);
+        block.detailMode=waypointDetailMode(item);block.detailText=asText(item.detailText,10000);block.detailStoryId=isUUID(item.detailStoryId)?item.detailStoryId:'';
+        block.detailPhotos=waypointDetailPhotos(item).map(p=>({src:imageUrl(p?.src),caption:asText(p?.caption,500)})).filter(p=>p.src);
+      }
       if (item.type === 'image') { block.src = imageUrl(item.src); block.caption = asText(item.caption, 1000); }
       if (item.type === 'video') { block.url = (youtubeId(item.url) || imageKitVideoUrl(item.url)) ? asText(item.url, 500) : ''; block.caption = asText(item.caption, 1000); }
       if (item.type === 'separator') block.style = ['line', 'ornament', 'dots'].includes(item.style) ? item.style : 'ornament';
@@ -1784,7 +1889,7 @@
       if (block.type === 'image' && String(block.src || '').startsWith('data:image/')) {
         block.src = await uploadImageData(block.src, story.id);
       }
-      if (block.type === 'gallery') for (const photo of block.photos || []) {
+      if (block.type === 'gallery' || block.type === 'waypoint') for (const photo of (block.type==='waypoint'?block.detailPhotos:block.photos) || []) {
         if (String(photo.src || '').startsWith('data:image/')) photo.src=await uploadImageData(photo.src,story.id);
       }
     }
