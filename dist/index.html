@@ -17,8 +17,10 @@
     <script defer src="./auth.js?v=20261205-nav-photo"></script>
     <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
     <link rel="stylesheet" href="./layer-manager.css?v=20261208-catalog" />
-    <script defer src="./layer-manager.js?v=20261208-catalog"></script>
-    <script defer src="./app.js?v=20261208-layers"></script>
+    <script defer src="./layer-manager.js?v=20261208-attributes"></script>
+    <link rel="stylesheet" href="./attribute-table.css?v=20261208" />
+    <script defer src="./attribute-table.js?v=20261208"></script>
+    <script defer src="./app.js?v=20261208-attributes"></script>
   </head>
   <body>
     <div class="app-shell">
@@ -90,6 +92,7 @@
         <div class="map-floating-left"><div class="map-note"><span class="map-note-glyph">✳</span><div><strong>La mappa dei ricordi</strong><small>Seleziona un punto per aprire la sua storia.</small></div></div></div>
         <div class="map-tool-stack">
           <button id="atlasLayersButton" type="button" title="Gestore dei layer" aria-label="Gestore dei layer" aria-controls="atlasLayersPanel" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m12 3 10 5-10 5L2 8l10-5Zm-10 9 10 5 10-5M2 16l10 5 10-5" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></svg></button>
+          <button id="atlasAttributesButton" type="button" title="Tabella degli attributi" aria-label="Tabella degli attributi" aria-controls="atlasAttributesPanel" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M3 9h18M3 14h18M10 9v11" stroke="currentColor" stroke-width="1.5"/></svg></button>
           <button id="fitMapButton" type="button" title="Inquadra tutti i luoghi" aria-label="Inquadra tutti i luoghi"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 3H4a1 1 0 0 0-1 1v4m13-5h4a1 1 0 0 1 1 1v4M8 21H4a1 1 0 0 1-1-1v-4m13 5h4a1 1 0 0 0 1-1v-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button>
           <button id="locateButton" type="button" title="Mostra la mia posizione" aria-label="Mostra la mia posizione"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="7" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
         </div>
@@ -123,6 +126,18 @@
           <div class="detail-body"><div class="detail-meta"><span id="detailCategory">NATURA</span><span id="detailDate"></span></div><h2 id="detailTitle"></h2><p class="detail-area" id="detailArea"></p><p class="detail-description" id="detailDescription"></p><section class="place-stories" id="placeStories" aria-label="Geostorie collegate" hidden><h3>✳ GEOSTORIE COLLEGATE</h3><div class="place-stories-list" id="placeStoriesList"></div></section><div class="photo-strip" id="photoStrip"></div><div class="detail-footer"><div class="coords"><span>COORDINATE</span><strong id="detailCoords"></strong></div><button id="copyCoordsButton" type="button" class="copy-button">Copia ↗</button></div><button id="editPlaceButton" type="button" class="edit-place-button" hidden>✎ Modifica questo luogo</button></div>
         </section>
 
+
+        <section id="atlasAttributesPanel" class="atlas-attributes-panel" aria-label="Tabella degli attributi" hidden>
+          <div class="atlas-attr-heading"><h2>Tabella degli attributi</h2><button type="button" data-attr-close aria-label="Chiudi tabella">×</button></div>
+          <div class="atlas-attr-toolbar">
+            <select data-attr-source aria-label="Layer da interrogare"></select>
+            <select data-attr-field aria-label="Campo da filtrare"><option value="">Tutti i campi</option></select>
+            <input data-attr-search type="search" placeholder="Filtra attributi…" aria-label="Filtra attributi" />
+            <button type="button" class="atlas-layer-button" data-attr-clear>Deseleziona</button>
+          </div>
+          <div class="atlas-attr-scroll"><table><thead></thead><tbody></tbody></table></div>
+          <div class="atlas-attr-footer"><span data-attr-count aria-live="polite"></span><button type="button" class="atlas-layer-button" data-attr-prev>‹</button><button type="button" class="atlas-layer-button" data-attr-next>›</button><button type="button" class="atlas-layer-button" data-attr-csv>CSV ↓</button><button type="button" class="atlas-layer-button" data-attr-geojson>GeoJSON ↓</button></div>
+        </section>
         <div class="map-credits">MADE FOR WANDERING <span>✷</span> AND REMEMBERING</div>
         <div class="toast" id="toast" role="status" aria-live="polite"></div>
       </main>
