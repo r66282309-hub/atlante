@@ -53,6 +53,14 @@ function endpoint(raw,wms=false){
  const u=new URL(String(raw).trim());if(u.protocol!=='https:'||u.username||u.password)throw Error('Serve un URL HTTPS pubblico, senza credenziali.');
  if(wms){const reserved=['service','request','version','layers','styles','format','transparent','bbox','width','height','crs','srs','exceptions'];for(const k of [...u.searchParams.keys()])if(reserved.includes(k.toLowerCase()))u.searchParams.delete(k);}u.hash='';return u;
 }
+
+function legendURL(spec,layerName){
+ const u=endpoint(spec.url,true);
+ const args={service:'WMS',request:'GetLegendGraphic',version:spec.version==='1.3.0'?'1.3.0':'1.1.1',format:'image/png',layer:layerName,width:'22',height:'22'};
+ for(const [k,v] of Object.entries(args))u.searchParams.set(k,v);
+ return u.href;
+}
+
 async function fetchText(url){
  const r=await fetch(url,{signal:AbortSignal.timeout(20000),credentials:'omit'});
  if(!r.ok)throw Error('HTTP '+r.status);if(Number(r.headers.get('content-length'))>LIMIT)throw Error('Risposta troppo grande (4 MB).');
@@ -63,7 +71,7 @@ function mount({map,waypoints}){
  const panel=document.getElementById('atlasLayersPanel'),toggle=document.getElementById('atlasLayersButton');
  if(!panel||!toggle)return;
  const q=s=>panel.querySelector(s),list=q('[data-layer-list]'),status=q('[data-layer-status]'),form=q('form'),file=q('[data-layer-file]'),name=q('[data-layer-name]'),url=q('[data-layer-url]'),names=q('[data-layer-names]'),version=q('[data-layer-version]'),format=q('[data-layer-format]'),kind=q('[data-layer-kind]'),opts=q('[data-layer-wms-options]'),cap=q('[data-layer-capabilities]'),capList=q('[data-layer-cap-list]');
- let rows=[],wpVisible=true,busy=false,timer;let table=null;
+ let rows=[],wpVisible=true,busy=false,timer;let table=null;const openLegends=new Set();
  const say=s=>{status.textContent=s;};
  function persist(){clearTimeout(timer);try{localStorage.setItem(KEY,JSON.stringify({wpVisible,layers:rows.map(r=>r.spec)}));return true;}catch{say('Archivio locale pieno o non disponibile. Modifiche valide solo per questa sessione.');return false;}}
  function delayed(){clearTimeout(timer);timer=setTimeout(persist,250);}
@@ -86,7 +94,36 @@ function mount({map,waypoints}){
  }
  function order(){rows.forEach((r,i)=>{map.getPane(r.pane).style.zIndex=String(390-i);});}
  function repaint(r){if(r.spec.type==='wms')r.layer.setOpacity(r.spec.opacity);else r.layer.eachLayer(function apply(l){if(l.setStyle)l.setStyle({...style(r.spec),...(l instanceof L.CircleMarker?{fillOpacity:r.spec.opacity*.7}:{})});else if(l.eachLayer)l.eachLayer(apply);});}
- function remove(r){map.removeLayer(r.layer);rows=rows.filter(x=>x!==r);order();render();persist();}
+ function remove(r){openLegends.delete(r.spec.id);map.removeLayer(r.layer);rows=rows.filter(x=>x!==r);order();render();persist();}
+
+ function makeLegend(r){
+  const s=r.spec,details=el('details','atlas-layer-legend'),summary=el('summary','','Legenda'),content=el('div','atlas-layer-legend-content');
+  details.append(summary,content);details.open=openLegends.has(s.id);
+  let loaded=false;
+  function load(){
+   if(loaded)return;loaded=true;
+   if(s.type!=='wms'){
+    const kinds=new Set();
+    function collect(g){if(!g)return;if(g.type==='GeometryCollection'){(g.geometries||[]).forEach(collect);return;}if(g.type.includes('Point'))kinds.add('point');else if(g.type.includes('Line'))kinds.add('line');else if(g.type.includes('Polygon'))kinds.add('polygon');}
+    for(const f of s.data.features)collect(f.geometry);
+    for(const kind of kinds){const row=el('div','atlas-layer-legend-symbol'),swatch=el('span','atlas-layer-swatch is-'+kind);swatch.style.setProperty('--swatch',s.color);row.append(swatch,el('span','',kind==='point'?'Punti':kind==='line'?'Linee':'Poligoni'));content.append(row);}
+    return;
+   }
+   for(const name of String(s.layers||'').split(',').map(x=>x.trim()).filter(Boolean)){
+    const section=el('div','atlas-layer-legend-item');
+    if(String(s.layers).includes(','))section.append(el('strong','',name));
+    const u=legendURL(s,name),link=el('a','atlas-layer-legend-link','Apri legenda originale ↗');link.href=u;link.target='_blank';link.rel='noopener noreferrer';
+    const loading=el('p','atlas-layer-note','Caricamento legenda…'),img=el('img','atlas-layer-legend-img');img.alt='Legenda WMS: '+name;img.hidden=true;
+    img.addEventListener('load',()=>{loading.remove();img.hidden=false;},{once:true});
+    img.addEventListener('error',()=>{img.remove();loading.textContent='Legenda non disponibile: il servizio non ha restituito un’immagine valida.';},{once:true});
+    section.append(loading,img,link);content.append(section);img.src=u;
+   }
+  }
+  details.addEventListener('toggle',()=>{if(details.open){openLegends.add(s.id);load();}else openLegends.delete(s.id);});
+  if(details.open)load();
+  return details;
+ }
+
  function render(){
   list.replaceChildren();const wp=el('label','atlas-layer-waypoints'),wc=el('input');wc.type='checkbox';wc.checked=wpVisible;wc.addEventListener('change',()=>{wpVisible=wc.checked;if(wpVisible)waypoints.addTo(map);else map.removeLayer(waypoints);persist();});wp.append(wc,el('span','','Waypoint di Atlante'));list.append(wp,btn('Tabella waypoint',()=>{show(false);table?.open('waypoints');}));
   if(!rows.length)list.append(el('p','atlas-layer-note','Nessun layer aggiuntivo.'));
@@ -96,7 +133,7 @@ function mount({map,waypoints}){
    label.append(visible,el('span','',s.name));top.append(label,el('small','',s.type==='wms'?'WMS':(s.source||'GeoJSON')+' · '+s.data.features.length));card.append(top);
    const tools=el('div','atlas-layer-tools'),range=el('input');range.type='range';range.min='0';range.max='100';range.value=String(Math.round(s.opacity*100));range.setAttribute('aria-label','Opacità '+s.name);
    const percent=el('span','',range.value+'%');range.addEventListener('input',()=>{s.opacity=Number(range.value)/100;percent.textContent=range.value+'%';repaint(r);delayed();});range.addEventListener('change',persist);
-   if(s.type!=='wms'){const color=el('input');color.type='color';color.value=s.color;color.setAttribute('aria-label','Colore '+s.name);color.addEventListener('input',()=>{s.color=color.value;repaint(r);delayed();});tools.append(color);}
+   if(s.type!=='wms'){const color=el('input');color.type='color';color.value=s.color;color.setAttribute('aria-label','Colore '+s.name);color.addEventListener('input',()=>{s.color=color.value;repaint(r);card.querySelectorAll('.atlas-layer-swatch').forEach(n=>n.style.setProperty('--swatch',s.color));delayed();});tools.append(color);}
    tools.append(range,percent);card.append(tools);
    const actions=el('div','atlas-layer-actions');
    const move=d=>{const j=i+d;if(j<0||j>=rows.length)return;[rows[i],rows[j]]=[rows[j],rows[i]];order();render();persist();};
@@ -104,7 +141,7 @@ function mount({map,waypoints}){
    if(s.type!=='wms')actions.append(btn('Inquadra',()=>{const b=r.layer.getBounds();if(b.isValid()){if(!s.visible){s.visible=true;r.layer.addTo(map);render();persist();}map.fitBounds(b,{padding:[35,35],maxZoom:17});}}));
    actions.append(btn('Rinomina',()=>{const n=window.prompt('Nome layer',s.name);if(n?.trim()){s.name=n.trim().slice(0,120);render();persist();}}),btn('Rimuovi',()=>{if(window.confirm('Rimuovere '+s.name+'?'))remove(r);}));
    if(s.type!=='wms')actions.append(btn('Attributi',()=>{show(false);table?.open(s.id);}));
-   card.append(actions);list.append(card);
+   card.append(actions,makeLegend(r));list.append(card);
   });
   table?.refresh();
  }
