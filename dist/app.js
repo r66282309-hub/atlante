@@ -13,7 +13,7 @@
   let toastTimer;
   let supabase;
   let userPosition;
-  let attributesTable,layerManager;
+  let attributesTable,layerManager,spatialTools;
 
   function safeImage(input) {
     if (typeof input !== 'string' || !input.trim()) return null;
@@ -191,6 +191,7 @@
     renderList();
     renderMarkers();
     attributesTable?.refresh();
+    spatialTools?.refresh();
   }
 
   function fitAll() {
@@ -348,6 +349,7 @@
 
   function pickPointOnMap() {
     if (state.picking || state.saving) return;
+    spatialTools?.cancel();
     state.picking = true;
     $('waypointDialog').close();
     const banner = document.createElement('div');
@@ -584,6 +586,7 @@
       })});
       layerManager?.setTable(attributesTable);
     } catch (error) { console.error('Strumenti GIS:',error); }
+    try { spatialTools=window.AtlasSpatialTools?.mount({map,records:()=>state.visible,onSelect:id=>{layerManager?.ensureWaypoints();openPlace(id);},isPicking:()=>state.picking}); } catch (error) { console.error('Analisi spaziale:',error); }
     loadPlaces();
   }
 })();
