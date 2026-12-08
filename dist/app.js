@@ -571,5 +571,8 @@
   }
 
   bindActions();
-  if (initMap()) loadPlaces();
+  if (initMap()) {
+    try { window.AtlasLayerManager?.mount({map,waypoints:markersGroup}); } catch (error) { console.error('Gestore layer:',error); }
+    loadPlaces();
+  }
 })();
