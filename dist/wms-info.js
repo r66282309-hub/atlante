@@ -43,7 +43,7 @@ async function fetchBounded(url,signal){
  try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>limit)throw Error('Risposta troppo grande.');t+=decoder.decode(value,{stream:true});}return t+decoder.decode();}
  finally{await reader.cancel().catch(()=>{});}
 }
-function mount({map,sources,cancelSpatial,isPicking}){
+function mount({map,sources,cancelSpatial,isPicking,waypointTargets,saveToWaypoint}){
  const panel=document.getElementById('atlasInfoPanel'),toggle=document.getElementById('atlasInfoButton');if(!panel||!toggle)return null;
  const q=s=>panel.querySelector(s),select=q('[data-info-layer]'),status=q('[data-info-status]'),result=q('[data-info-result]'),coords=q('[data-info-coords]');
  let active=false,controller=null,pin=null;
@@ -79,6 +79,31 @@ function mount({map,sources,cancelSpatial,isPicking}){
   }else if(data.type==='data'){say('Informazioni del server.');result.append(attrs(data.data));}
   else {if(!data.text||/^\s*(no features were found|no features found|no feature found)\.?\s*$/i.test(data.text)){say('Nessun elemento trovato in questo punto.');return;}say('Risposta testuale del server.');result.append(el('pre','atlas-info-text',data.text.slice(0,40000)));}
  }
+
+ function saveControl(data,spec,latlng){
+  const targets=waypointTargets?.()||[];
+  if(!targets.length||!saveToWaypoint)return;
+  const entries=data.type==='features'?data.features.slice(0,10).map(f=>({featureId:String(f.id||''),attributes:f.properties||f.attributes||{}})):data.type==='data'?[{attributes:data.data}]:data.text&&!/^\s*(no features were found|no features found|no feature found)\.?\s*$/i.test(data.text)?[{text:data.text.slice(0,40000)}]:[];
+  if(!entries.length)return;
+  const details=el('details','atlas-info-save'),summary=el('summary','','＋ Salva informazioni nel waypoint');details.append(summary);
+  const target=el('select');target.setAttribute('aria-label','Waypoint di destinazione');target.append(new Option('Scegli un waypoint…',''));
+  const sorted=[...targets].sort((a,b)=>map.distance(latlng,[a.lat,a.lon])-map.distance(latlng,[b.lat,b.lon]));
+  for(const p of sorted){const d=map.distance(latlng,[p.lat,p.lon]);target.append(new Option(p.title+(p.area?' · '+p.area:'')+' ('+(d<1000?Math.round(d)+' m':(d/1000).toFixed(1)+' km')+')',p.id));}
+  details.append(el('p','atlas-layer-note','La scheda sarà visibile a chi può consultare il waypoint. Seleziona il luogo a cui appartengono le informazioni.'),target);
+  const featureSelect=el('select');featureSelect.setAttribute('aria-label','Elemento da salvare');
+  entries.forEach((f,i)=>featureSelect.append(new Option(f.featureId||'Elemento '+(i+1),String(i))));
+  if(entries.length>1)details.append(featureSelect);
+  const button=el('button','atlas-layer-button','Salva scheda'),feedback=el('p','atlas-info-status');button.type='button';button.disabled=true;target.addEventListener('change',()=>{button.disabled=!target.value;feedback.textContent='';});
+  button.addEventListener('click',async()=>{
+   if(!target.value)return;button.disabled=true;
+   const source=new URL(spec.url);source.search='';source.hash='';
+   const selected=entries[Number(featureSelect.value)||0];
+   const entry={layerName:spec.name,layerId:spec.layers,source:source.href,queriedAt:new Date().toISOString(),lat:latlng.lat,lon:latlng.lng,...selected};
+   try{await saveToWaypoint(target.value,entry);feedback.textContent='Scheda salvata nel waypoint.';button.textContent='Salvata ✓';}catch(e){feedback.textContent='Errore: '+(e.message||'salvataggio non riuscito');button.disabled=false;}
+  });
+  details.append(button,feedback);result.append(details);
+ }
+
  function originalLink(spec,ctx){const a=el('a','atlas-info-link','Apri risposta originale del WMS ↗');a.href=requestURL(spec,ctx,'text/html');a.target='_blank';a.rel='noopener noreferrer';result.append(a);}
  map.on('click',async e=>{
   if(!active||isPicking?.())return;
@@ -90,7 +115,7 @@ function mount({map,sources,cancelSpatial,isPicking}){
   for(const format of ['application/json','text/plain']){
    const timeout=setTimeout(()=>own.abort(),15000);
    try{const data=parseResponse(await fetchBounded(requestURL(spec,ctx,format),own.signal),format);
-    if(controller!==own||own.signal.aborted)return;render(data);originalLink(spec,ctx);return;
+    if(controller!==own||own.signal.aborted)return;render(data);saveControl(data,spec,e.latlng);originalLink(spec,ctx);return;
    }catch(e){error=e;if(own.signal.aborted)break;}
    finally{clearTimeout(timeout);}
   }
