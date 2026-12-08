@@ -13,6 +13,7 @@
   let toastTimer;
   let supabase;
   let userPosition;
+  let attributesTable,layerManager;
 
   function safeImage(input) {
     if (typeof input !== 'string' || !input.trim()) return null;
@@ -189,6 +190,7 @@
     if (state.selectedId && !state.visible.some(place => place.id === state.selectedId)) closePlace();
     renderList();
     renderMarkers();
+    attributesTable?.refresh();
   }
 
   function fitAll() {
@@ -236,6 +238,7 @@
     const place = state.all.find(item => item.id === id);
     if (!place || !state.visible.includes(place)) return;
     state.selectedId = id;
+    attributesTable?.mapSelect('waypoints',id);
     renderList();
     renderMarkers();
     $('detailCategory').textContent = `${labels[place.category].toLocaleUpperCase('it-IT')}${!place.demo && !place.published ? ' · BOZZA' : ''}`;
@@ -572,7 +575,15 @@
 
   bindActions();
   if (initMap()) {
-    try { window.AtlasLayerManager?.mount({map,waypoints:markersGroup}); } catch (error) { console.error('Gestore layer:',error); }
+    try {
+      layerManager=window.AtlasLayerManager?.mount({map,waypoints:markersGroup});
+      attributesTable=window.AtlasAttributeTable?.mount({map,vectorSources:()=>layerManager?.vectorSources()||[],waypointSource:()=>({
+        id:'waypoints',name:'Waypoint di Atlante',fields:['Nome','Categoria','Località','Latitudine','Longitudine','Data visita','Descrizione','Foto','Stato'],
+        records:state.visible.map(p=>({id:p.id,geometry:{type:'Point',coordinates:[p.lon,p.lat]},properties:{Nome:p.title,Categoria:labels[p.category],Località:p.area,Latitudine:p.lat,Longitudine:p.lon,'Data visita':p.visited_at||'',Descrizione:p.description,Foto:p.photos.length,Stato:p.demo?'Esempio':p.published?'Pubblicato':'Bozza'}})),
+        select:r=>{layerManager?.ensureWaypoints();openPlace(r.id);}
+      })});
+      layerManager?.setTable(attributesTable);
+    } catch (error) { console.error('Strumenti GIS:',error); }
     loadPlaces();
   }
 })();
