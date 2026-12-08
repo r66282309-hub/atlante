@@ -16,8 +16,8 @@
     <script defer src="./config.js"></script>
     <script defer src="./auth.js?v=20261205-nav-photo"></script>
     <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-    <link rel="stylesheet" href="./layer-manager.css?v=20261208" />
-    <script defer src="./layer-manager.js?v=20261208"></script>
+    <link rel="stylesheet" href="./layer-manager.css?v=20261208-catalog" />
+    <script defer src="./layer-manager.js?v=20261208-catalog"></script>
     <script defer src="./app.js?v=20261208-layers"></script>
   </head>
   <body>
@@ -99,6 +99,7 @@
           <div class="atlas-layers-heading"><h2>Layer</h2><button type="button" data-layer-close aria-label="Chiudi gestore layer">×</button></div>
           <p class="atlas-layer-note">Livelli aggiuntivi · archivio locale del browser. I waypoint e le geostorie non vengono modificati.</p>
           <div class="atlas-layer-list" data-layer-list></div>
+          <details class="atlas-layer-catalog"><summary>◈ Catalogo Sardegna</summary><p class="atlas-layer-note">Servizi WMS regionali. Sfoglia i raster per tema o aggiungi i livelli tematici. Alcuni servizi potrebbero non essere disponibili.</p><div data-layer-catalog></div><a href="https://www.sardegnageoportale.it/" target="_blank" rel="noopener noreferrer">Fonte: Sardegna Geoportale ↗</a></details>
           <label class="atlas-layer-import">＋ Importa GeoJSON, KML o GPX<input type="file" data-layer-file accept=".geojson,.json,.kml,.gpx" aria-label="Importa file geografico" /></label>
           <details class="atlas-layer-service"><summary>＋ Aggiungi servizio cartografico</summary>
             <form>
