@@ -19,7 +19,7 @@ const square=n=>n>=1000000?fmt(n/1000000,4)+' km²':n>=10000?fmt(n/10000,3)+' ha
 const coords=pts=>pts.map(p=>[p[1],p[0]]);
 const polygon=pts=>({type:'Polygon',coordinates:[[...coords(pts),[pts[0][1],pts[0][0]]]]});
 const feature=(geometry,properties={})=>({type:'Feature',geometry,properties});
-function mount({map,records,onSelect,isPicking}){
+function mount({map,records,onSelect,isPicking,cancelInfo}){
  const panel=document.getElementById('atlasSpatialPanel'),toggle=document.getElementById('atlasSpatialButton');
  if(!panel||!toggle)return null;
  const q=s=>panel.querySelector(s),mode=q('[data-spatial-mode]'),radius=q('[data-spatial-radius]'),radiusWrap=q('[data-spatial-radius-wrap]'),status=q('[data-spatial-status]'),result=q('[data-spatial-result]'),list=q('[data-spatial-list]'),finish=q('[data-spatial-finish]'),undo=q('[data-spatial-undo]'),start=q('[data-spatial-start]'),exp=q('[data-spatial-export]'),expResults=q('[data-spatial-export-results]');
@@ -33,7 +33,7 @@ function mount({map,records,onSelect,isPicking}){
  toggle.addEventListener('click',()=>show(panel.hidden));q('[data-spatial-close]').addEventListener('click',()=>show(false));
  function reset(){stop();points=[];done=false;selected=[];output=null;draw();}
  function instructions(){const m=mode.value;if(m==='buffer')return 'Clicca il centro del buffer sulla mappa.';if(m==='azimuth')return 'Clicca due punti sulla mappa.';return 'Clicca i vertici sulla mappa, poi Concludi.';}
- function begin(){if(isPicking?.()){say('Completa prima il posizionamento del waypoint.');return;}reset();drawing=true;map.getContainer().classList.add('atlas-spatial-drawing');say(instructions());draw();}
+ function begin(){if(isPicking?.()){say('Completa prima il posizionamento del waypoint.');return;}cancelInfo?.();reset();drawing=true;map.getContainer().classList.add('atlas-spatial-drawing');say(instructions());draw();}
  function getRadius(){return Math.max(1,Math.min(100000,Number(radius.value)||1000));}
  function minPoints(){return mode.value==='buffer'?1:['area','select'].includes(mode.value)?3:2;}
  function conclude(){if(points.length<minPoints()){say('Aggiungi altri punti.');return;}if(['area','select'].includes(mode.value)&&area(points)<.01){say('Poligono senza superficie: aggiungi vertici non allineati.');return;}stop();done=true;say('Operazione completata.');draw();}
@@ -75,7 +75,7 @@ function mount({map,records,onSelect,isPicking}){
  radius.addEventListener('input',()=>{if(mode.value==='buffer')draw();});
  radius.addEventListener('change',()=>{radius.value=String(getRadius());draw();});
  start.addEventListener('click',begin);finish.addEventListener('click',conclude);
- undo.addEventListener('click',()=>{if(!points.length)return;points.pop();done=false;cursor=null;if(!drawing&&!isPicking?.()){drawing=true;map.getContainer().classList.add('atlas-spatial-drawing');}say(instructions());draw();});
+ undo.addEventListener('click',()=>{if(!points.length)return;points.pop();done=false;cursor=null;if(!drawing&&!isPicking?.()){cancelInfo?.();drawing=true;map.getContainer().classList.add('atlas-spatial-drawing');}say(instructions());draw();});
  q('[data-spatial-clear]').addEventListener('click',()=>{reset();say('Operazione cancellata.');});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&drawing){stop();say('Disegno interrotto. Inizia per ripartire.');draw();}});
  function download(features,name){const blob=new Blob([JSON.stringify({type:'FeatureCollection',features},null,2)],{type:'application/geo+json'}),u=URL.createObjectURL(blob),a=el('a');a.href=u;a.download=name+'.geojson';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);}
