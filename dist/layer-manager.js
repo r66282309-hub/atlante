@@ -76,7 +76,7 @@ function mount({map,waypoints}){
   const pane='atlas-layer-'+s.id,p=map.createPane(pane);p.style.zIndex='250';
   let layer;
   if(s.type==='wms'){
-   layer=L.tileLayer.wms(endpoint(s.url,true).href,{layers:s.layers,version:s.version==='1.3.0'?'1.3.0':'1.1.1',format:s.format==='image/jpeg'?'image/jpeg':'image/png',transparent:s.format!=='image/jpeg',opacity:s.opacity,pane,maxZoom:map.getMaxZoom()});
+   layer=L.tileLayer.wms(endpoint(s.url,true).href,{layers:s.layers,version:s.version==='1.3.0'?'1.3.0':'1.1.1',format:s.format==='image/jpeg'?'image/jpeg':'image/png',transparent:s.format!=='image/jpeg',opacity:s.opacity,pane,maxZoom:map.getMaxZoom(),attribution:endpoint(s.url).hostname==='webgis.regione.sardegna.it'?'Regione Autonoma della Sardegna – <a href="https://www.sardegnageoportale.it/" target="_blank" rel="noopener">Sardegna Geoportale</a>':''});
    let errors=0;layer.on('loading',()=>{errors=0;});layer.on('tileerror',()=>{if(++errors===3)say('WMS '+s.name+': tile non disponibili. Verifica URL, nome layer ed EPSG:3857.');});
   }else{
    layer=L.geoJSON(validate(s.data),{pane,style:()=>style(s),pointToLayer:(_,ll)=>L.circleMarker(ll,{pane,radius:6,...style(s),fillOpacity:s.opacity*.7}),onEachFeature:(f,l)=>l.bindPopup(()=>popup(s,f.properties),{maxWidth:320})});
@@ -109,8 +109,45 @@ function mount({map,waypoints}){
  const base=n=>({id:uid(),name:n.trim().slice(0,120)||'Nuovo layer',visible:true,opacity:.85,color:colors[rows.length%colors.length]});
  file.addEventListener('change',async()=>{const f=file.files?.[0];file.value='';if(!f||busy)return;busy=true;try{if(f.size>LIMIT)throw Error('File troppo grande (4 MB).');const ext=f.name.split('.').pop().toLowerCase(),src=await f.text();let data;if(ext==='gpx')data=gpx(src);else if(ext==='kml')data=kml(src);else if(['geojson','json'].includes(ext))data=JSON.parse(src);else throw Error('Usa GeoJSON, KML o GPX.');add({...base(f.name.replace(/\.[^.]+$/,'')),type:'vector',source:ext.toUpperCase(),data:validate(data)});}catch(e){say('Importazione: '+e.message);}finally{busy=false;}});
  kind.addEventListener('change',()=>{const w=kind.value==='wms';opts.hidden=!w;names.required=w;url.placeholder=w?'https://…/wms':'https://…?service=WFS&request=GetFeature&…';capList.replaceChildren();});
- cap.addEventListener('click',async()=>{if(busy)return;busy=true;cap.disabled=true;capList.replaceChildren();say('Lettura GetCapabilities…');try{const u=endpoint(url.value,true);u.searchParams.set('service','WMS');u.searchParams.set('request','GetCapabilities');u.searchParams.set('version',version.value);const entries=nodes(xml(await fetchText(u.href)),'Layer').map(n=>({name:text(n,'Name'),title:text(n,'Title')})).filter(n=>n.name);if(!entries.length)throw Error('Nessun layer trovato.');const select=el('select');select.setAttribute('aria-label','Layer disponibili');select.append(new Option('Seleziona un layer…',''));for(const n of entries.slice(0,2000))select.append(new Option(n.title||n.name,n.name));select.addEventListener('change',()=>{if(select.value){names.value=select.value;if(!name.value)name.value=select.selectedOptions[0].textContent;}});capList.append(select);say(entries.length+' layer trovati.');}catch(e){say('GetCapabilities non disponibile: '+e.message+'. Inserisci il nome tecnico manualmente (possibile blocco CORS).');}finally{busy=false;cap.disabled=false;}});
+ cap.addEventListener('click',async()=>{if(busy)return;busy=true;cap.disabled=true;capList.replaceChildren();const initialFilter=themeFilter;themeFilter='';say('Lettura GetCapabilities…');try{const u=endpoint(url.value,true);u.searchParams.set('service','WMS');u.searchParams.set('request','GetCapabilities');u.searchParams.set('version',version.value);const entries=nodes(xml(await fetchText(u.href)),'Layer').map(n=>({name:text(n,'Name'),title:text(n,'Title')})).filter(n=>n.name);if(!entries.length)throw Error('Nessun layer trovato.');const search=el('input');search.type='search';search.placeholder='Filtra layer per nome o titolo';search.setAttribute('aria-label','Filtra layer disponibili');const select=el('select');select.setAttribute('aria-label','Layer disponibili');const count=el('small','atlas-layer-note');function filter(){const terms=search.value.toLowerCase().split('|').map(s=>s.trim()).filter(Boolean);const found=entries.filter(n=>!terms.length||terms.some(t=>(n.name+' '+n.title).toLowerCase().includes(t)));select.replaceChildren(new Option('Seleziona un layer…',''));for(const n of found.slice(0,2000))select.append(new Option(n.title||n.name,n.name));count.textContent=found.length+' / '+entries.length+' layer';}search.value=initialFilter;search.addEventListener('input',filter);filter();select.addEventListener('change',()=>{if(select.value){names.value=select.value;name.value=select.selectedOptions[0].textContent;}});capList.append(search,select,count);say(entries.length+' layer trovati.');}catch(e){say('GetCapabilities non disponibile: '+e.message+'. Inserisci il nome tecnico manualmente (possibile blocco CORS).');}finally{busy=false;cap.disabled=false;}});
  form.addEventListener('submit',async e=>{e.preventDefault();if(busy)return;busy=true;const submit=form.querySelector('button[type=submit]');submit.disabled=true;try{if(kind.value==='wms'){const u=endpoint(url.value,true),n=names.value.trim();if(!n)throw Error('Indica il nome tecnico.');add({...base(name.value||n),type:'wms',url:u.href,layers:n,version:version.value,format:format.value});}else{say('Caricamento WFS…');const data=validate(JSON.parse(await fetchText(endpoint(url.value).href)));add({...base(name.value||'WFS'),type:'vector',source:'WFS',data});}form.reset();kind.dispatchEvent(new Event('change'));}catch(e){say('Servizio: '+e.message+' (controlla anche CORS e formato GeoJSON per WFS).');}finally{busy=false;submit.disabled=false;}});
+
+ const RAS_RASTER='https://webgis.regione.sardegna.it/geoserverraster/ows',RAS_VECTOR='https://webgis.regione.sardegna.it/geoserver/ows';
+ const catalog=q('[data-layer-catalog]');
+ const themes=[
+  {label:'Ortofoto e voli storici',url:RAS_RASTER,query:'ortofoto|ortho|eira|agea'},
+  {label:'CTR e cartografia di base',url:RAS_RASTER,query:'ctr|carta tecnica|dbgt'},
+  {label:'DTM e ombreggiatura',url:RAS_RASTER,query:'dtm|dem|hillshade|ombreggiat'},
+  {label:'Geologia',url:RAS_VECTOR,layers:'dbu:geologiaareali',opacity:.65},
+  {label:'Faglie e lineamenti geologici',url:RAS_VECTOR,layers:'dbu:geologialineari'},
+  {label:'Reticolo idrografico naturale',url:RAS_VECTOR,layers:'dbu:dbgt_10k_22_v05_04_reticolo_idrografico_naturale'},
+  {label:'Parchi e riserve (PPR 2006)',url:RAS_VECTOR,layers:'dbu:sistemaregionaleparchi',opacity:.6},
+  {label:'Beni archeologici (repertorio 2017)',url:RAS_VECTOR,layers:'dbu:rep2017_beni_archeologici'},
+  {label:'Curve di livello DBGT',url:RAS_VECTOR,layers:'dbu:dbgt_10k_22_v05_05_curva_livello'},
+  {label:'Limiti comunali CTR',url:RAS_VECTOR,layers:'dbu:limiti_amministr_com_ctr'},
+  {label:'Altri layer tematici',url:RAS_VECTOR,query:''},
+  {label:'Tutti i raster regionali',url:RAS_RASTER,query:''}
+ ];
+ let themeFilter='';
+ function openCatalogService(t){
+  if(busy){say('Attendi il completamento della richiesta corrente.');return;}
+  kind.value='wms';kind.dispatchEvent(new Event('change'));
+  form.closest('details').open=true;url.value=t.url;version.value='1.1.1';format.value='image/png';
+  name.value='';names.value='';themeFilter=t.query||'';cap.click();
+ }
+ if(catalog){
+  for(const t of themes){
+   const item=el('div','atlas-catalog-entry');item.append(el('span','',t.label));
+   if(t.layers){
+    const addButton=btn('＋',()=>{try{
+     if(rows.some(r=>r.spec.type==='wms'&&r.spec.url===t.url&&r.spec.layers===t.layers)){say('Layer già presente.');return;}
+     add({...base(t.label),type:'wms',url:t.url,layers:t.layers,version:'1.1.1',format:'image/png',opacity:t.opacity??.85});
+    }catch(e){say('Catalogo: '+e.message);}});addButton.setAttribute('aria-label','Aggiungi '+t.label);item.append(addButton);
+   }else item.append(btn('Sfoglia',()=>openCatalogService(t)));
+   catalog.append(item);
+  }
+ }
+
  try{const c=JSON.parse(localStorage.getItem(KEY)||'null');if(c){wpVisible=c.wpVisible!==false;if(!wpVisible)map.removeLayer(waypoints);for(const s of (Array.isArray(c.layers)?c.layers:[]).slice(0,MAX)){try{if(!s||!['wms','vector'].includes(s.type))continue;rows.push(make({...s,id:uid(),name:String(s.name||'Layer').slice(0,120),visible:s.visible!==false,opacity:Number.isFinite(s.opacity)?Math.max(0,Math.min(1,s.opacity)):.85,color:/^#[0-9a-f]{6}$/i.test(s.color)?s.color:colors[0]}));}catch(e){say('Un layer salvato non è stato ripristinato.');console.warn(e);}}}}catch{say('Archivio locale non leggibile.');}
  order();render();
 }
