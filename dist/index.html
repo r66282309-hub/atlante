@@ -17,14 +17,14 @@
     <script defer src="./auth.js?v=20261205-nav-photo"></script>
     <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
     <link rel="stylesheet" href="./layer-manager.css?v=20261208-legend" />
-    <script defer src="./layer-manager.js?v=20261209-draw"></script>
+    <script defer src="./layer-manager.js?v=20261209-places"></script>
     <link rel="stylesheet" href="./attribute-table.css?v=20261208" />
     <script defer src="./attribute-table.js?v=20261208"></script>
     <link rel="stylesheet" href="./spatial-tools.css?v=20261208" />
-    <script defer src="./spatial-tools.js?v=20261209-draw"></script>
+    <script defer src="./spatial-tools.js?v=20261209-places"></script>
     <link rel="stylesheet" href="./wms-info.css?v=20261208-save" />
     <script defer src="./wms-info.js?v=20261208-save"></script>
-    <script defer src="./app.js?v=20261209-draw"></script>
+    <script defer src="./app.js?v=20261209-places"></script>
   </head>
   <body>
     <div class="app-shell">
@@ -144,7 +144,7 @@
         </section>
         <section id="atlasSpatialPanel" class="atlas-spatial-panel" aria-label="Strumenti GIS" hidden>
           <div class="atlas-spatial-heading"><h2>Strumenti GIS</h2><button type="button" data-spatial-close aria-label="Chiudi strumenti GIS">×</button></div>
-          <label>Operazione<select data-spatial-mode><option value="distance">Misura distanza / linea</option><option value="point">Disegna punto</option><option value="area">Misura superficie / poligono</option><option value="azimuth">Misura azimut</option><option value="buffer">Buffer e prossimità</option><option value="select">Selezione con poligono</option></select></label>
+          <label>Operazione<select data-spatial-mode><option value="distance">Misura distanza / linea</option><option value="point">Nuovo luogo · punto</option><option value="polygon">Nuovo luogo · poligono</option><option value="area">Misura superficie e perimetro</option><option value="azimuth">Misura azimut</option><option value="buffer">Buffer e prossimità</option><option value="select">Selezione con poligono</option></select></label>
           <label data-spatial-radius-wrap hidden>Raggio buffer (m)<input data-spatial-radius type="number" min="1" max="100000" step="1" value="1000" /></label>
           <div class="atlas-spatial-actions"><button type="button" class="atlas-layer-button" data-spatial-start>Inizia sulla mappa</button><button type="button" class="atlas-layer-button" data-spatial-undo>Annulla vertice</button><button type="button" class="atlas-layer-button" data-spatial-finish>Concludi</button><button type="button" class="atlas-layer-button" data-spatial-clear>Pulisci</button></div>
           <p class="atlas-spatial-status" data-spatial-status role="status" aria-live="polite">Scegli Inizia sulla mappa.</p>
@@ -183,7 +183,7 @@
         <label for="waypointTitle">Nome del luogo <span>*</span></label><input id="waypointTitle" name="title" required maxlength="180" placeholder="Es. Sa Stiddiosa" />
         <div class="waypoint-form-row"><div><label for="waypointArea">Località</label><input id="waypointArea" name="area" maxlength="160" placeholder="Seulo, Sardegna" /></div><div><label for="waypointCategory">Categoria</label><select id="waypointCategory" name="category"><option value="natura">Natura</option><option value="mare">Mare</option><option value="borghi">Borghi</option><option value="trekking">Trekking</option><option value="monumenti">Monumenti</option><option value="musei">Musei</option><option value="arte">Arte</option></select></div></div>
         <div class="waypoint-form-row"><div><label for="waypointLat">Latitudine <span>*</span></label><input id="waypointLat" name="lat" type="number" step="any" min="-90" max="90" required /></div><div><label for="waypointLon">Longitudine <span>*</span></label><input id="waypointLon" name="lon" type="number" step="any" min="-180" max="180" required /></div></div>
-        <button id="waypointPickMap" class="waypoint-coords-button" type="button">⌖ Scegli coordinate sulla mappa</button>
+        <button id="waypointPickMap" class="waypoint-coords-button" type="button">⌖ Scegli coordinate sulla mappa</button><p id="waypointGeometryHint" class="waypoint-form-intro" hidden>Luogo areale · il contorno disegnato sarà salvato sulla mappa. Le coordinate indicano il centro del suo riquadro.</p>
         <label for="waypointVisited">Data visita</label><input id="waypointVisited" name="visited_at" type="date" />
         <label for="waypointDescription">Descrizione</label><textarea id="waypointDescription" name="description" rows="4" maxlength="10000" placeholder="Il paesaggio, il percorso, i ricordi…"></textarea>
         <label for="waypointPhotos">Fotografie (max 10 MB, oppure 25 MB da ridurre)</label><input id="waypointPhotos" name="photos" type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple />

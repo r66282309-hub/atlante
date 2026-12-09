@@ -23,6 +23,17 @@
     } catch { return null; }
   }
 
+  const placeColors={natura:'#3c795d',mare:'#497f92',borghi:'#b77758',trekking:'#826a64',monumenti:'#a5764e',musei:'#655e8b',arte:'#b66e83'};
+  function polygonGeometry(g) {
+    if(g?.type!=='Polygon'||!Array.isArray(g.coordinates)||!g.coordinates.length)return null;
+    let total=0;
+    for(const ring of g.coordinates){
+      if(!Array.isArray(ring)||ring.length<4||ring.some(c=>!Array.isArray(c)||c.length<2||!Number.isFinite(c[0])||!Number.isFinite(c[1])||Math.abs(c[0])>180||Math.abs(c[1])>90))return null;
+      total+=ring.length;if(total>10000||ring[0][0]!==ring.at(-1)[0]||ring[0][1]!==ring.at(-1)[1]||new Set(ring.slice(0,-1).map(c=>c.slice(0,2).join(','))).size<3)return null;
+    }
+    return {type:'Polygon',coordinates:g.coordinates.map(r=>r.map(c=>c.slice(0,2)))};
+  }
+  function placeBounds(place){return place.geometry?L.geoJSON(place.geometry).getBounds():L.latLngBounds([[place.lat,place.lon]]);}
   function toWaypoint(row, demo = false) {
     const lat = Number(row.lat ?? row.latitude);
     const lon = Number(row.lon ?? row.longitude);
@@ -31,7 +42,7 @@
     return {
       id: String(row.id), title: String(row.title || 'Senza titolo'),
       area: String(row.area || ''), category: labels[row.category] ? row.category : 'natura',
-      lat, lon, visited_at: row.visited_at || null,
+      lat, lon, geometry: polygonGeometry(row.geometry), visited_at: row.visited_at || null,
       description: String(row.description || 'Nessuna descrizione disponibile.'),
       owner_id: row.owner_id || null, wmsInfo: Array.isArray(row.wms_info) ? row.wms_info : [],
       photoPaths: photos.slice(),
@@ -175,7 +186,8 @@
     markersGroup.clearLayers();
     state.markers.clear();
     state.visible.forEach(place => {
-      const marker = L.marker([place.lat, place.lon], { icon: markerIcon(place, place.id === state.selectedId), title: place.title });
+      const selected=place.id===state.selectedId;
+      const marker=place.geometry?L.geoJSON(place.geometry,{style:{color:placeColors[place.category],weight:selected?4:2.5,fillOpacity:selected ? .38 : .23,dashArray:!place.published&&!place.demo?'6 4':null}}):L.marker([place.lat, place.lon], { icon: markerIcon(place, selected), title: place.title });
       marker.on('click', () => openPlace(place.id));
       marker.addTo(markersGroup);
       state.markers.set(place.id, marker);
@@ -198,8 +210,8 @@
   function fitAll() {
     if (!map) return;
     if (!state.visible.length) { map.setView(config.map.center, config.map.zoom); return; }
-    if (state.visible.length === 1) { map.flyTo([state.visible[0].lat, state.visible[0].lon], 12, { duration: .6 }); return; }
-    const bounds = L.latLngBounds(state.visible.map(place => [place.lat, place.lon]));
+    if (state.visible.length === 1&&!state.visible[0].geometry) { map.flyTo([state.visible[0].lat, state.visible[0].lon], 12, { duration: .6 }); return; }
+    const bounds=L.latLngBounds([]);state.visible.forEach(place=>bounds.extend(placeBounds(place)));
     map.flyToBounds(bounds, { padding: [75, 75], maxZoom: 12, duration: .7 });
   }
 
@@ -315,7 +327,7 @@
     const panel = $('detailPanel');
     panel.classList.add('open');
     panel.setAttribute('aria-hidden', 'false');
-    map.flyTo([place.lat, place.lon], Math.max(map.getZoom(), 11), { duration: .7 });
+    if(place.geometry)map.flyToBounds(placeBounds(place),{padding:[65,65],maxZoom:17,duration:.7});else map.flyTo([place.lat, place.lon], Math.max(map.getZoom(), 11), { duration: .7 });
     if (window.innerWidth > 760) setTimeout(() => map.panBy([Math.min(165, map.getSize().x * .12), 0], { animate: true, duration: .3 }), 760);
   }
 
@@ -372,18 +384,22 @@
     });
   }
 
-  function openWaypointEditor(id = null) {
+  function openWaypointEditor(id = null, drawnGeometry=null, drawnName='') {
     if (!window.atlasAuth?.editor) { window.atlasAuth?.open(); return; }
     const place = state.all.find(item => item.id === id && !item.demo);
     state.editingId = place?.id || null;
+    state.editingGeometry=place?.geometry||polygonGeometry(drawnGeometry);
     state.retainedPhotos = place ? place.photoPaths.slice() : [];
     $('waypointForm').reset();
     $('waypointDialogTitle').innerHTML = place ? 'Modifica <em>luogo.</em>' : 'Nuovo <em>luogo.</em>';
-    $('waypointTitle').value = place?.title || '';
+    $('waypointTitle').value = place?.title || drawnName || '';
     $('waypointArea').value = place?.area || '';
     $('waypointCategory').value = place?.category || 'natura';
     $('waypointLat').value = place?.lat ?? map.getCenter().lat.toFixed(6);
     $('waypointLon').value = place?.lon ?? map.getCenter().lng.toFixed(6);
+    if(!place&&drawnGeometry){const point=state.editingGeometry?L.geoJSON(state.editingGeometry).getBounds().getCenter():L.latLng(drawnGeometry.coordinates[1],drawnGeometry.coordinates[0]);$('waypointLat').value=point.lat.toFixed(6);$('waypointLon').value=point.lng.toFixed(6);}
+    $('waypointLat').readOnly=!!state.editingGeometry;$('waypointLon').readOnly=!!state.editingGeometry;$('waypointPickMap').hidden=!!state.editingGeometry;
+    $('waypointGeometryHint').hidden=!state.editingGeometry;
     $('waypointVisited').value = place?.visited_at || '';
     $('waypointDescription').value = place?.description === 'Nessuna descrizione disponibile.' ? '' : place?.description || '';
     $('waypointPublished').checked = place?.published || false;
@@ -394,6 +410,13 @@
     $('waypointTitle').focus();
   }
 
+  function createPlaceFromGeometry(geometry,name=''){
+    if(!window.atlasAuth?.editor){window.atlasAuth?.open();return false;}
+    if(!supabase)throw Error('Database non disponibile.');
+    if(geometry?.type==='Polygon'){if(!polygonGeometry(geometry))throw Error('Poligono non valido.');}
+    else if(geometry?.type!=='Point'||!Array.isArray(geometry.coordinates)||!Number.isFinite(geometry.coordinates[0])||!Number.isFinite(geometry.coordinates[1])||Math.abs(geometry.coordinates[0])>180||Math.abs(geometry.coordinates[1])>90)throw Error('Punto non valido.');
+    openWaypointEditor(null,geometry,name);return true;
+  }
   function pickPointOnMap() {
     if (state.picking || state.saving) return;
     spatialTools?.cancel();wmsInfo?.close();
@@ -472,7 +495,7 @@
       const payload = {
         id, owner_id: window.atlasAuth.user.id,
         title: $('waypointTitle').value.trim(), area: $('waypointArea').value.trim(),
-        category: $('waypointCategory').value, lat, lon,
+        category: $('waypointCategory').value, lat, lon, geometry: state.editingGeometry||null,
         visited_at: $('waypointVisited').value || null,
         description: $('waypointDescription').value.trim(), photos,
         published: $('waypointPublished').checked
@@ -542,7 +565,7 @@
         await window.atlasAuth?.ready;
         supabase = window.atlasAuth?.client;
         if (!supabase) throw new Error('Client Supabase non disponibile');
-        let query = supabase.from(settings.table).select('id,title,area,category,lat,lon,visited_at,description,photos,published,owner_id,wms_info').order('visited_at', { ascending: false });
+        let query = supabase.from(settings.table).select('id,title,area,category,lat,lon,visited_at,description,photos,published,owner_id,wms_info,geometry').order('visited_at', { ascending: false });
         if (!window.atlasAuth?.editor) query = query.eq('published', true);
         const { data, error } = await query;
         if (error) throw error;
@@ -625,15 +648,15 @@
   bindActions();
   if (initMap()) {
     try {
-      layerManager=window.AtlasLayerManager?.mount({map,waypoints:markersGroup});
+      layerManager=window.AtlasLayerManager?.mount({map,waypoints:markersGroup,onCreatePlace:createPlaceFromGeometry});
       attributesTable=window.AtlasAttributeTable?.mount({map,vectorSources:()=>layerManager?.vectorSources()||[],waypointSource:()=>({
         id:'waypoints',name:'Waypoint di Atlante',fields:['Nome','Categoria','Località','Latitudine','Longitudine','Data visita','Descrizione','Foto','Stato'],
-        records:state.visible.map(p=>({id:p.id,geometry:{type:'Point',coordinates:[p.lon,p.lat]},properties:{Nome:p.title,Categoria:labels[p.category],Località:p.area,Latitudine:p.lat,Longitudine:p.lon,'Data visita':p.visited_at||'',Descrizione:p.description,Foto:p.photos.length,Stato:p.demo?'Esempio':p.published?'Pubblicato':'Bozza'}})),
+        records:state.visible.map(p=>({id:p.id,geometry:p.geometry||{type:'Point',coordinates:[p.lon,p.lat]},properties:{Nome:p.title,Categoria:labels[p.category],Località:p.area,Latitudine:p.lat,Longitudine:p.lon,'Data visita':p.visited_at||'',Descrizione:p.description,Foto:p.photos.length,Stato:p.demo?'Esempio':p.published?'Pubblicato':'Bozza'}})),
         select:r=>{layerManager?.ensureWaypoints();openPlace(r.id);}
       })});
       layerManager?.setTable(attributesTable);
     } catch (error) { console.error('Strumenti GIS:',error); }
-    try { spatialTools=window.AtlasSpatialTools?.mount({map,records:()=>state.visible,onSelect:id=>{layerManager?.ensureWaypoints();openPlace(id);},isPicking:()=>state.picking,cancelInfo:()=>wmsInfo?.close(),onSaveGeometry:(name,f)=>{if(!layerManager?.addGeometry)throw Error('Gestore dei layer non disponibile.');return layerManager.addGeometry(name,f);}}); } catch (error) { console.error('Analisi spaziale:',error); }
+    try { spatialTools=window.AtlasSpatialTools?.mount({map,records:()=>state.visible,onSelect:id=>{layerManager?.ensureWaypoints();openPlace(id);},isPicking:()=>state.picking,cancelInfo:()=>wmsInfo?.close(),onSaveGeometry:(name,f)=>{if(!layerManager?.addGeometry)throw Error('Gestore dei layer non disponibile.');return layerManager.addGeometry(name,f);},onCreatePlace:createPlaceFromGeometry}); } catch (error) { console.error('Analisi spaziale:',error); }
     try { wmsInfo=window.AtlasWmsInfo?.mount({map,sources:()=>layerManager?.wmsSources()||[],cancelSpatial:()=>spatialTools?.cancel(),isPicking:()=>state.picking,waypointTargets:()=>state.all.filter(maySaveWms),saveToWaypoint:saveWmsToWaypoint});layerManager?.setInfo(wmsInfo); } catch (error) { console.error('GetFeatureInfo:',error); }
     loadPlaces();
   }

@@ -67,7 +67,7 @@ async function fetchText(url){
  const reader=r.body?.getReader();if(!reader){const t=await r.text();if(t.length>LIMIT)throw Error('Risposta troppo grande.');return t;}
  const decoder=new TextDecoder();let size=0,result='';try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>LIMIT)throw Error('Risposta troppo grande (4 MB).');result+=decoder.decode(value,{stream:true});}return result+decoder.decode();}finally{await reader.cancel().catch(()=>{});}
 }
-function mount({map,waypoints}){
+function mount({map,waypoints,onCreatePlace}){
  const panel=document.getElementById('atlasLayersPanel'),toggle=document.getElementById('atlasLayersButton');
  if(!panel||!toggle)return;
  const q=s=>panel.querySelector(s),list=q('[data-layer-list]'),status=q('[data-layer-status]'),form=q('form'),file=q('[data-layer-file]'),name=q('[data-layer-name]'),url=q('[data-layer-url]'),names=q('[data-layer-names]'),version=q('[data-layer-version]'),format=q('[data-layer-format]'),kind=q('[data-layer-kind]'),opts=q('[data-layer-wms-options]'),cap=q('[data-layer-capabilities]'),capList=q('[data-layer-cap-list]');
@@ -140,7 +140,7 @@ function mount({map,waypoints}){
    const up=btn('↑',()=>move(-1)),down=btn('↓',()=>move(1));up.title='Sposta sopra';down.title='Sposta sotto';up.disabled=i===0;down.disabled=i===rows.length-1;actions.append(up,down);
    if(s.type!=='wms')actions.append(btn('Inquadra',()=>{const b=r.layer.getBounds();if(b.isValid()){if(!s.visible){s.visible=true;r.layer.addTo(map);render();persist();}map.fitBounds(b,{padding:[35,35],maxZoom:17});}}));
    actions.append(btn('Rinomina',()=>{const n=window.prompt('Nome layer',s.name);if(n?.trim()){s.name=n.trim().slice(0,120);render();persist();}}),btn('Rimuovi',()=>{if(window.confirm('Rimuovere '+s.name+'?'))remove(r);}));
-   if(s.type!=='wms')actions.append(btn('Attributi',()=>{show(false);table?.open(s.id);}));
+   if(s.type!=='wms'){actions.append(btn('Attributi',()=>{show(false);table?.open(s.id);}));const f=s.data.features[0];if(s.data.features.length===1&&['Point','Polygon'].includes(f?.geometry?.type)&&onCreatePlace)actions.append(btn('Crea luogo',()=>{try{if(onCreatePlace(f.geometry,s.name))show(false);}catch(error){say(error.message);}}));}
    else actions.append(btn('ⓘ Info',()=>{if(!s.visible){s.visible=true;r.layer.addTo(map);render();persist();}show(false);info?.open(s.id);}));
    card.append(actions,makeLegend(r));list.append(card);
   });
