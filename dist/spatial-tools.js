@@ -29,7 +29,7 @@ function mount({map,records,onSelect,isPicking,cancelInfo,onSaveGeometry,onCreat
  const styles={pane,interactive:false,color:'#f3a629',weight:3,opacity:1,fillColor:'#f3a629',fillOpacity:.18,dashArray:'6 4'};
  const say=s=>{status.textContent=s;};
  function stop(){drawing=false;cursor=null;map.getContainer().classList.remove('atlas-spatial-drawing');}
- function show(open){panel.hidden=!open;toggle.setAttribute('aria-expanded',String(open));toggle.classList.toggle('is-active',open);if(!open){stop();draw();toggle.focus();}else{draw();mode.focus();}}
+ function show(open){panel.hidden=!open;toggle.setAttribute('aria-expanded',String(open));toggle.classList.toggle('is-active',open);if(!open){reset();say('Scegli Inizia sulla mappa.');toggle.focus();}else{draw();mode.focus();}}
  toggle.addEventListener('click',()=>show(panel.hidden));q('[data-spatial-close]').addEventListener('click',()=>show(false));
  function reset(){stop();points=[];done=false;selected=[];output=null;draw();}
  function instructions(){const m=mode.value;if(m==='point')return 'Clicca sulla mappa e crea il luogo.';if(m==='polygon')return 'Disegna il contorno del luogo, poi Concludi e Crea luogo.';if(m==='buffer')return 'Clicca il centro del buffer sulla mappa.';if(m==='azimuth')return 'Clicca due punti sulla mappa.';return 'Clicca i vertici sulla mappa, poi Concludi.';}
@@ -80,13 +80,13 @@ function mount({map,records,onSelect,isPicking,cancelInfo,onSaveGeometry,onCreat
  start.addEventListener('click',begin);finish.addEventListener('click',conclude);
  undo.addEventListener('click',()=>{if(!points.length)return;points.pop();done=false;cursor=null;if(!drawing&&!isPicking?.()){cancelInfo?.();drawing=true;map.getContainer().classList.add('atlas-spatial-drawing');}say(instructions());draw();});
  q('[data-spatial-clear]').addEventListener('click',()=>{reset();say('Operazione cancellata.');});
- document.addEventListener('keydown',e=>{if(e.key==='Escape'&&drawing){stop();say('Disegno interrotto. Inizia per ripartire.');draw();}});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&(drawing||points.length)&&!panel.hidden){reset();say('Disegno cancellato.');}});
  function download(features,name){const blob=new Blob([JSON.stringify({type:'FeatureCollection',features},null,2)],{type:'application/geo+json'}),u=URL.createObjectURL(blob),a=el('a');a.href=u;a.download=name+'.geojson';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);}
  save.addEventListener('click',()=>{if(!done||!output)return;if(['point','polygon'].includes(mode.value)){try{if(onCreatePlace?.(output.geometry)){reset();show(false);}}catch(error){say(error.message);}return;}if(!onSaveGeometry)return;const defaults={point:'Punto',distance:'Linea',area:'Poligono',azimuth:'Azimut',buffer:'Buffer',select:'Selezione'};const name=window.prompt('Nome del nuovo layer',defaults[mode.value]||'Geometria');if(!name?.trim())return;try{const saved=onSaveGeometry(name.trim(),output);reset();say(saved.persisted?'Layer «'+saved.name+'» salvato nel browser.':'Layer «'+saved.name+'» aggiunto solo per questa sessione (archivio locale pieno o non disponibile).');}catch(error){say('Salvataggio: '+error.message);}});
  exp.addEventListener('click',()=>{if(done&&output)download([output],'atlante-'+mode.value);});
  expResults.addEventListener('click',()=>{if(done&&selected.length)download(selected.map(r=>feature({type:'Point',coordinates:[r.lon,r.lat]},{id:r.id,nome:r.title,categoria:r.category,localita:r.area})),'atlante-selezione');});
  draw();
- return {cancel:()=>{if(drawing){stop();draw();}},refresh:()=>{if(!panel.hidden&&done)draw();}};
+ return {cancel:()=>{if(drawing){reset();say('Disegno cancellato.');}},refresh:()=>{if(!panel.hidden&&done)draw();}};
 }
 window.AtlasSpatialTools={mount};
 })();

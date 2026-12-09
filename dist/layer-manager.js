@@ -79,7 +79,7 @@ function mount({map,waypoints,onCreatePlace}){
  toggle.addEventListener('click',()=>show(panel.hidden));q('[data-layer-close]').addEventListener('click',()=>show(false));
  panel.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();show(false);}});
  function style(s){return {color:s.color,weight:3,opacity:s.opacity,fillColor:s.color,fillOpacity:s.opacity*.28};}
- function popup(s,props){const root=el('div','atlas-layer-popup');root.append(el('strong','',s.name));const dl=el('dl');for(const [k,v] of Object.entries(props||{}).slice(0,80))dl.append(el('dt','',k),el('dd','',v===null?'—':(typeof v==='object'?JSON.stringify(v):String(v)).slice(0,1200)));root.append(dl);return root;}
+ function popup(s,props){const root=el('div','atlas-layer-popup');root.append(el('strong','',s.name));if(s.source==='Disegno'&&s.data?.features?.length===1){const f=s.data.features[0];if(['Point','Polygon'].includes(f.geometry?.type)){const actions=el('div','atlas-layer-actions');actions.append(btn('Crea luogo',()=>{try{if(onCreatePlace?.(f.geometry,s.name))map.closePopup();}catch(e){window.alert(e.message);}}),btn('Elimina disegno',()=>{const r=rows.find(x=>x.spec.id===s.id);if(r&&window.confirm('Eliminare definitivamente il disegno «'+s.name+'» da questo browser?')){map.closePopup();remove(r);}}));root.append(actions);return root;}}const dl=el('dl');for(const [k,v] of Object.entries(props||{}).slice(0,80))dl.append(el('dt','',k),el('dd','',v===null?'—':(typeof v==='object'?JSON.stringify(v):String(v)).slice(0,1200)));root.append(dl);return root;}
  function make(s){
   const features=[];
   const pane='atlas-layer-'+s.id,p=map.createPane(pane);p.style.zIndex='250';
@@ -139,7 +139,7 @@ function mount({map,waypoints,onCreatePlace}){
    const move=d=>{const j=i+d;if(j<0||j>=rows.length)return;[rows[i],rows[j]]=[rows[j],rows[i]];order();render();persist();};
    const up=btn('↑',()=>move(-1)),down=btn('↓',()=>move(1));up.title='Sposta sopra';down.title='Sposta sotto';up.disabled=i===0;down.disabled=i===rows.length-1;actions.append(up,down);
    if(s.type!=='wms')actions.append(btn('Inquadra',()=>{const b=r.layer.getBounds();if(b.isValid()){if(!s.visible){s.visible=true;r.layer.addTo(map);render();persist();}map.fitBounds(b,{padding:[35,35],maxZoom:17});}}));
-   actions.append(btn('Rinomina',()=>{const n=window.prompt('Nome layer',s.name);if(n?.trim()){s.name=n.trim().slice(0,120);render();persist();}}),btn('Rimuovi',()=>{if(window.confirm('Rimuovere '+s.name+'?'))remove(r);}));
+   actions.append(btn('Rinomina',()=>{const n=window.prompt('Nome layer',s.name);if(n?.trim()){s.name=n.trim().slice(0,120);render();persist();}}),btn(s.source==='Disegno'?'Elimina disegno':'Rimuovi',()=>{if(window.confirm('Rimuovere '+s.name+'?'))remove(r);}));
    if(s.type!=='wms'){actions.append(btn('Attributi',()=>{show(false);table?.open(s.id);}));const f=s.data.features[0];if(s.data.features.length===1&&['Point','Polygon'].includes(f?.geometry?.type)&&onCreatePlace)actions.append(btn('Crea luogo',()=>{try{if(onCreatePlace(f.geometry,s.name))show(false);}catch(error){say(error.message);}}));}
    else actions.append(btn('ⓘ Info',()=>{if(!s.visible){s.visible=true;r.layer.addTo(map);render();persist();}show(false);info?.open(s.id);}));
    card.append(actions,makeLegend(r));list.append(card);

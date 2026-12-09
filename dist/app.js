@@ -308,7 +308,8 @@
     renderSavedWms(place);
     renderRelatedStories(place);
     $('detailCoords').textContent = `${place.lat.toFixed(5)}° N, ${place.lon.toFixed(5)}° E`;
-    $('editPlaceButton').hidden = !(window.atlasAuth?.editor && !place.demo);
+    $('editPlaceButton').hidden = !maySaveWms(place);
+    $('deletePlaceButton').hidden = !maySaveWms(place);
     const strip = $('photoStrip');
     strip.replaceChildren();
     place.photos.forEach((url, i) => {
@@ -403,7 +404,7 @@
     $('waypointVisited').value = place?.visited_at || '';
     $('waypointDescription').value = place?.description === 'Nessuna descrizione disponibile.' ? '' : place?.description || '';
     $('waypointPublished').checked = place?.published || false;
-    $('waypointDelete').hidden = !place;
+    $('waypointDelete').hidden = !maySaveWms(place);
     formMessage('');
     renderExistingPhotos();
     $('waypointDialog').showModal();
@@ -516,19 +517,27 @@
     }
   }
 
-  async function deleteWaypoint() {
-    if (!state.editingId || !window.atlasAuth?.editor || state.saving) return;
-    if (!confirm('Eliminare definitivamente questo waypoint? Le fotografie già caricate nello Storage non saranno cancellate.')) return;
+  async function deleteWaypoint(id = state.editingId) {
+    const place=state.all.find(p=>p.id===id);
+    if (!maySaveWms(place) || state.saving) return;
+    if (!confirm('Eliminare definitivamente «'+place.title+'»? Il luogo e i suoi collegamenti alle geostorie saranno rimossi. Le fotografie già caricate nello Storage non saranno cancellate.')) return;
     state.saving = true;
+    const controls=['waypointDelete','waypointSave','deletePlaceButton','editPlaceButton'].map($);
+    controls.forEach(button=>button.disabled=true);
     try {
-      const { error } = await supabase.from(config.supabase.table).delete().eq('id', state.editingId);
+      const { data,error } = await supabase.from(config.supabase.table).delete().eq('id',id).select('id').maybeSingle();
       if (error) throw error;
-      $('waypointDialog').close();
-      closePlace();
+      if (!data) throw Error('Nessun luogo eliminato: verifica i permessi o aggiorna la pagina.');
+      if ($('waypointDialog').open) $('waypointDialog').close();
+      state.all=state.all.filter(p=>p.id!==id);
+      if(state.selectedId===id)closePlace();
+      filterPlaces();
+      showToast('Luogo eliminato.');
       await loadPlaces(false);
-      showToast('Waypoint eliminato.');
-    } catch (error) { formMessage(`Eliminazione non riuscita: ${error.message}`, true); }
-    finally { state.saving = false; }
+    } catch (error) {
+      const message='Eliminazione non riuscita: '+(error.message||'errore sconosciuto');
+      if($('waypointDialog').open)formMessage(message,true);else showToast(message);
+    } finally { state.saving=false;controls.forEach(button=>button.disabled=false); }
   }
 
   async function loadRelatedStories() {
@@ -637,6 +646,7 @@
     $('aboutButton').addEventListener('click', () => $('infoDialog').showModal());
     $('addButton').addEventListener('click', () => openWaypointEditor());
     $('editPlaceButton').addEventListener('click', () => openWaypointEditor(state.selectedId));
+    $('deletePlaceButton').addEventListener('click', () => void deleteWaypoint(state.selectedId));
     $('closeWaypointDialog').addEventListener('click', () => $('waypointDialog').close());
     $('waypointPickMap').addEventListener('click', pickPointOnMap);
     $('waypointForm').addEventListener('submit', event => void saveWaypoint(event));

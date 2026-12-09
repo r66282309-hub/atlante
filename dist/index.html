@@ -12,19 +12,19 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
     <link rel="stylesheet" href="./styles.css?v=20261110-culture" />
     <link rel="stylesheet" href="./auth.css?v=20261205-nav-photo" />
-    <link rel="stylesheet" href="./atlas-editor.css" />
+    <link rel="stylesheet" href="./atlas-editor.css?v=20261209-delete" />
     <script defer src="./config.js"></script>
     <script defer src="./auth.js?v=20261205-nav-photo"></script>
     <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
     <link rel="stylesheet" href="./layer-manager.css?v=20261208-legend" />
-    <script defer src="./layer-manager.js?v=20261209-places"></script>
+    <script defer src="./layer-manager.js?v=20261209-delete"></script>
     <link rel="stylesheet" href="./attribute-table.css?v=20261208" />
     <script defer src="./attribute-table.js?v=20261208"></script>
     <link rel="stylesheet" href="./spatial-tools.css?v=20261208" />
-    <script defer src="./spatial-tools.js?v=20261209-places"></script>
+    <script defer src="./spatial-tools.js?v=20261209-delete"></script>
     <link rel="stylesheet" href="./wms-info.css?v=20261208-save" />
     <script defer src="./wms-info.js?v=20261208-save"></script>
-    <script defer src="./app.js?v=20261209-places"></script>
+    <script defer src="./app.js?v=20261209-delete"></script>
   </head>
   <body>
     <div class="app-shell">
@@ -129,7 +129,7 @@
         <section class="detail-panel" id="detailPanel" aria-label="Dettagli del luogo" aria-hidden="true">
           <button id="closeDetailButton" class="close-detail" type="button" aria-label="Chiudi dettagli">×</button>
           <div class="detail-photo" id="detailPhoto"><span class="detail-photo-tag">FOTO DIMOSTRATIVA</span></div>
-          <div class="detail-body"><div class="detail-meta"><span id="detailCategory">NATURA</span><span id="detailDate"></span></div><h2 id="detailTitle"></h2><p class="detail-area" id="detailArea"></p><p class="detail-description" id="detailDescription"></p><section class="atlas-detail-wms" id="detailWmsInfo" aria-label="Informazioni cartografiche salvate" hidden></section><section class="place-stories" id="placeStories" aria-label="Geostorie collegate" hidden><h3>✳ GEOSTORIE COLLEGATE</h3><div class="place-stories-list" id="placeStoriesList"></div></section><div class="photo-strip" id="photoStrip"></div><div class="detail-footer"><div class="coords"><span>COORDINATE</span><strong id="detailCoords"></strong></div><button id="copyCoordsButton" type="button" class="copy-button">Copia ↗</button></div><button id="editPlaceButton" type="button" class="edit-place-button" hidden>✎ Modifica questo luogo</button></div>
+          <div class="detail-body"><div class="detail-meta"><span id="detailCategory">NATURA</span><span id="detailDate"></span></div><h2 id="detailTitle"></h2><p class="detail-area" id="detailArea"></p><p class="detail-description" id="detailDescription"></p><section class="atlas-detail-wms" id="detailWmsInfo" aria-label="Informazioni cartografiche salvate" hidden></section><section class="place-stories" id="placeStories" aria-label="Geostorie collegate" hidden><h3>✳ GEOSTORIE COLLEGATE</h3><div class="place-stories-list" id="placeStoriesList"></div></section><div class="photo-strip" id="photoStrip"></div><div class="detail-footer"><div class="coords"><span>COORDINATE</span><strong id="detailCoords"></strong></div><button id="copyCoordsButton" type="button" class="copy-button">Copia ↗</button></div><button id="editPlaceButton" type="button" class="edit-place-button" hidden>✎ Modifica questo luogo</button><button id="deletePlaceButton" type="button" class="waypoint-danger atlas-delete-place" hidden>Elimina luogo</button></div>
         </section>
 
 
