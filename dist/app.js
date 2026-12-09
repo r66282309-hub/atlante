@@ -633,7 +633,7 @@
       })});
       layerManager?.setTable(attributesTable);
     } catch (error) { console.error('Strumenti GIS:',error); }
-    try { spatialTools=window.AtlasSpatialTools?.mount({map,records:()=>state.visible,onSelect:id=>{layerManager?.ensureWaypoints();openPlace(id);},isPicking:()=>state.picking,cancelInfo:()=>wmsInfo?.close()}); } catch (error) { console.error('Analisi spaziale:',error); }
+    try { spatialTools=window.AtlasSpatialTools?.mount({map,records:()=>state.visible,onSelect:id=>{layerManager?.ensureWaypoints();openPlace(id);},isPicking:()=>state.picking,cancelInfo:()=>wmsInfo?.close(),onSaveGeometry:(name,f)=>{if(!layerManager?.addGeometry)throw Error('Gestore dei layer non disponibile.');return layerManager.addGeometry(name,f);}}); } catch (error) { console.error('Analisi spaziale:',error); }
     try { wmsInfo=window.AtlasWmsInfo?.mount({map,sources:()=>layerManager?.wmsSources()||[],cancelSpatial:()=>spatialTools?.cancel(),isPicking:()=>state.picking,waypointTargets:()=>state.all.filter(maySaveWms),saveToWaypoint:saveWmsToWaypoint});layerManager?.setInfo(wmsInfo); } catch (error) { console.error('GetFeatureInfo:',error); }
     loadPlaces();
   }

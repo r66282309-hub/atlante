@@ -17,14 +17,14 @@
     <script defer src="./auth.js?v=20261205-nav-photo"></script>
     <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
     <link rel="stylesheet" href="./layer-manager.css?v=20261208-legend" />
-    <script defer src="./layer-manager.js?v=20261208-info"></script>
+    <script defer src="./layer-manager.js?v=20261209-draw"></script>
     <link rel="stylesheet" href="./attribute-table.css?v=20261208" />
     <script defer src="./attribute-table.js?v=20261208"></script>
     <link rel="stylesheet" href="./spatial-tools.css?v=20261208" />
-    <script defer src="./spatial-tools.js?v=20261208-info"></script>
+    <script defer src="./spatial-tools.js?v=20261209-draw"></script>
     <link rel="stylesheet" href="./wms-info.css?v=20261208-save" />
     <script defer src="./wms-info.js?v=20261208-save"></script>
-    <script defer src="./app.js?v=20261208-wms-save"></script>
+    <script defer src="./app.js?v=20261209-draw"></script>
   </head>
   <body>
     <div class="app-shell">
@@ -144,12 +144,12 @@
         </section>
         <section id="atlasSpatialPanel" class="atlas-spatial-panel" aria-label="Strumenti GIS" hidden>
           <div class="atlas-spatial-heading"><h2>Strumenti GIS</h2><button type="button" data-spatial-close aria-label="Chiudi strumenti GIS">×</button></div>
-          <label>Operazione<select data-spatial-mode><option value="distance">Misura distanza</option><option value="area">Misura superficie e perimetro</option><option value="azimuth">Misura azimut</option><option value="buffer">Buffer e prossimità</option><option value="select">Selezione con poligono</option></select></label>
+          <label>Operazione<select data-spatial-mode><option value="distance">Misura distanza / linea</option><option value="point">Disegna punto</option><option value="area">Misura superficie / poligono</option><option value="azimuth">Misura azimut</option><option value="buffer">Buffer e prossimità</option><option value="select">Selezione con poligono</option></select></label>
           <label data-spatial-radius-wrap hidden>Raggio buffer (m)<input data-spatial-radius type="number" min="1" max="100000" step="1" value="1000" /></label>
           <div class="atlas-spatial-actions"><button type="button" class="atlas-layer-button" data-spatial-start>Inizia sulla mappa</button><button type="button" class="atlas-layer-button" data-spatial-undo>Annulla vertice</button><button type="button" class="atlas-layer-button" data-spatial-finish>Concludi</button><button type="button" class="atlas-layer-button" data-spatial-clear>Pulisci</button></div>
           <p class="atlas-spatial-status" data-spatial-status role="status" aria-live="polite">Scegli Inizia sulla mappa.</p>
           <div data-spatial-result></div><div class="atlas-spatial-list" data-spatial-list></div>
-          <div class="atlas-spatial-actions"><button type="button" class="atlas-layer-button" data-spatial-export>Geometria GeoJSON ↓</button><button type="button" class="atlas-layer-button" data-spatial-export-results hidden>Waypoint selezionati ↓</button></div>
+          <div class="atlas-spatial-actions"><button type="button" class="atlas-layer-button" data-spatial-save disabled>＋ Salva come layer</button><button type="button" class="atlas-layer-button" data-spatial-export>Geometria GeoJSON ↓</button><button type="button" class="atlas-layer-button" data-spatial-export-results hidden>Waypoint selezionati ↓</button></div>
           <p class="atlas-layer-note">Misure approssimate sulla sfera terrestre. Azimut dal nord geografico. Selezione sui waypoint filtrati di Atlante; disegna poligoni semplici.</p>
         </section>
         <section id="atlasAttributesPanel" class="atlas-attributes-panel" aria-label="Tabella degli attributi" hidden>
