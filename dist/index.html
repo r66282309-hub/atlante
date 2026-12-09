@@ -24,7 +24,8 @@
     <script defer src="./spatial-tools.js?v=20261209-delete"></script>
     <link rel="stylesheet" href="./wms-info.css?v=20261208-save" />
     <script defer src="./wms-info.js?v=20261208-save"></script>
-    <script defer src="./app.js?v=20261209-delete"></script>
+    <link rel="stylesheet" href="./collections.css?v=20261209" />
+    <script defer src="./app.js?v=20261209-collections"></script>
   </head>
   <body>
     <div class="app-shell">
@@ -74,6 +75,7 @@
             <button class="filter" data-category="arte" aria-pressed="false">Arte</button>
           </div>
 
+          <div id="collectionFilterWrap" class="atlas-collection-filter" hidden><label for="collectionFilter">Collezioni tematiche</label><select id="collectionFilter"><option value="">Tutte le collezioni</option></select></div>
           <div class="list-header"><div><span class="section-label">POSTI SULLA MAPPA</span><span class="result-count" id="visibleCount">0</span></div><button class="text-button" id="fitListButton" type="button">Vedi tutti ↗</button></div>
           <div class="place-list" id="placeList" aria-live="polite"><div class="loading-state">Caricamento luoghi…</div></div>
         </div>
@@ -129,7 +131,7 @@
         <section class="detail-panel" id="detailPanel" aria-label="Dettagli del luogo" aria-hidden="true">
           <button id="closeDetailButton" class="close-detail" type="button" aria-label="Chiudi dettagli">×</button>
           <div class="detail-photo" id="detailPhoto"><span class="detail-photo-tag">FOTO DIMOSTRATIVA</span></div>
-          <div class="detail-body"><div class="detail-meta"><span id="detailCategory">NATURA</span><span id="detailDate"></span></div><h2 id="detailTitle"></h2><p class="detail-area" id="detailArea"></p><p class="detail-description" id="detailDescription"></p><section class="atlas-detail-wms" id="detailWmsInfo" aria-label="Informazioni cartografiche salvate" hidden></section><section class="place-stories" id="placeStories" aria-label="Geostorie collegate" hidden><h3>✳ GEOSTORIE COLLEGATE</h3><div class="place-stories-list" id="placeStoriesList"></div></section><div class="photo-strip" id="photoStrip"></div><div class="detail-footer"><div class="coords"><span>COORDINATE</span><strong id="detailCoords"></strong></div><button id="copyCoordsButton" type="button" class="copy-button">Copia ↗</button></div><button id="editPlaceButton" type="button" class="edit-place-button" hidden>✎ Modifica questo luogo</button><button id="deletePlaceButton" type="button" class="waypoint-danger atlas-delete-place" hidden>Elimina luogo</button></div>
+          <div class="detail-body"><div class="detail-meta"><span id="detailCategory">NATURA</span><span id="detailDate"></span></div><h2 id="detailTitle"></h2><p class="detail-area" id="detailArea"></p><p class="detail-description" id="detailDescription"></p><section class="atlas-detail-wms" id="detailWmsInfo" aria-label="Informazioni cartografiche salvate" hidden></section><section class="place-stories" id="placeStories" aria-label="Geostorie collegate" hidden><h3>✳ GEOSTORIE COLLEGATE</h3><div class="place-stories-list" id="placeStoriesList"></div></section><section class="atlas-detail-collections" id="detailCollections" hidden><h3>COLLEZIONI</h3><div id="detailCollectionList" class="atlas-collection-chips"></div></section><div class="photo-strip" id="photoStrip"></div><section class="atlas-detail-collections" id="detailRelatedPlaces" hidden><h3>ALTRI LUOGHI DA SCOPRIRE</h3><div id="detailRelatedList"></div></section><div class="detail-footer"><div class="coords"><span>COORDINATE</span><strong id="detailCoords"></strong></div><button id="copyCoordsButton" type="button" class="copy-button">Copia ↗</button></div><button id="editPlaceButton" type="button" class="edit-place-button" hidden>✎ Modifica questo luogo</button><button id="deletePlaceButton" type="button" class="waypoint-danger atlas-delete-place" hidden>Elimina luogo</button></div>
         </section>
 
 
@@ -185,6 +187,7 @@
         <div class="waypoint-form-row"><div><label for="waypointLat">Latitudine <span>*</span></label><input id="waypointLat" name="lat" type="number" step="any" min="-90" max="90" required /></div><div><label for="waypointLon">Longitudine <span>*</span></label><input id="waypointLon" name="lon" type="number" step="any" min="-180" max="180" required /></div></div>
         <button id="waypointPickMap" class="waypoint-coords-button" type="button">⌖ Scegli coordinate sulla mappa</button><p id="waypointGeometryHint" class="waypoint-form-intro" hidden>Luogo areale · il contorno disegnato sarà salvato sulla mappa. Le coordinate indicano il centro del suo riquadro.</p>
         <label for="waypointVisited">Data visita</label><input id="waypointVisited" name="visited_at" type="date" />
+        <label for="waypointCollections">Collezioni tematiche</label><input id="waypointCollections" name="collections" maxlength="1240" placeholder="Es. Grotte, Tacchi dell’Ogliastra" /><p class="atlas-collection-help">Separa le collezioni con una virgola. Puoi creare nuove collezioni o scegliere quelle esistenti.</p><div id="waypointCollectionSuggestions" class="atlas-collection-chips"></div>
         <label for="waypointDescription">Descrizione</label><textarea id="waypointDescription" name="description" rows="4" maxlength="10000" placeholder="Il paesaggio, il percorso, i ricordi…"></textarea>
         <label for="waypointPhotos">Fotografie (max 10 MB, oppure 25 MB da ridurre)</label><input id="waypointPhotos" name="photos" type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple />
         <label class="atlas-photo-option"><input id="waypointPhotoReduce" type="checkbox" /> Riduci foto a 1/3 (larghezza e altezza)</label>

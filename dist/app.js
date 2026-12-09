@@ -5,7 +5,7 @@
   const $ = id => document.getElementById(id);
   const labels = { natura: 'Natura', mare: 'Mare', borghi: 'Borghi', trekking: 'Trekking', monumenti: 'Monumenti', musei: 'Musei', arte: 'Arte' };
   const symbols = { natura: '✳', mare: '≈', borghi: '⌂', trekking: '▲', monumenti: '▥', musei: '◈', arte: '✦' };
-  const state = { all: [], visible: [], selectedId: null, category: 'tutti', query: '', demo: true, markers: new Map(), storiesByWaypoint: new Map(), photoIndex: 0, currentLayer: 'osm', editingId: null, retainedPhotos: [], saving: false, picking: false };
+  const state = { all: [], visible: [], selectedId: null, category: 'tutti', collection: '', query: '', demo: true, markers: new Map(), storiesByWaypoint: new Map(), photoIndex: 0, currentLayer: 'osm', editingId: null, retainedPhotos: [], saving: false, picking: false };
   let map;
   let markersGroup;
   let osmLayer;
@@ -14,6 +14,32 @@
   let supabase;
   let userPosition;
   let attributesTable,layerManager,spatialTools,wmsInfo;
+
+
+  const collectionKey=v=>String(v).normalize('NFC').trim().replace(/\s+/g,' ').toLocaleLowerCase('it-IT');
+  function normalizeCollections(values){
+    const unique=new Map();
+    for(const raw of Array.isArray(values)?values:[]){if(typeof raw!=='string')continue;const name=raw.normalize('NFC').trim().replace(/\s+/g,' ');if(!name||name.length>60||name.includes(','))continue;const k=collectionKey(name);if(!unique.has(k))unique.set(k,name);if(unique.size>=20)break;}
+    return [...unique.values()];
+  }
+  function collectionCatalog(places){
+    const result=new Map();
+    for(const place of places)for(const name of place.collections||[]){const k=collectionKey(name),entry=result.get(k);if(entry)entry.count++;else result.set(k,{key:k,name,count:1});}
+    return [...result.values()].sort((a,b)=>a.name.localeCompare(b.name,'it'));
+  }
+  function distanceKm(a,b){
+    const r=Math.PI/180,dlat=(b.lat-a.lat)*r,dlon=(b.lon-a.lon)*r;
+    const h=Math.sin(dlat/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dlon/2)**2;
+    return 12742*Math.asin(Math.sqrt(Math.min(1,Math.max(0,h))));
+  }
+  function relatedPlaces(place,places){
+    const keys=new Set((place.collections||[]).map(collectionKey));
+    const matches=places.filter(p=>p.id!==place.id).map(p=>({place:p,shared:(p.collections||[]).filter(n=>keys.has(collectionKey(n))),distance:distanceKm(place,p)}));
+    const thematic=matches.filter(m=>m.shared.length).sort((a,b)=>b.shared.length-a.shared.length||a.distance-b.distance).slice(0,6);
+    const used=new Set(thematic.map(m=>m.place.id));
+    const nearby=matches.filter(m=>!used.has(m.place.id)&&!m.shared.length&&m.distance<=25).sort((a,b)=>a.distance-b.distance).slice(0,4);
+    return {thematic,nearby};
+  }
 
   function safeImage(input) {
     if (typeof input !== 'string' || !input.trim()) return null;
@@ -42,7 +68,7 @@
     return {
       id: String(row.id), title: String(row.title || 'Senza titolo'),
       area: String(row.area || ''), category: labels[row.category] ? row.category : 'natura',
-      lat, lon, geometry: polygonGeometry(row.geometry), visited_at: row.visited_at || null,
+      lat, lon, collections: normalizeCollections(row.collections), geometry: polygonGeometry(row.geometry), visited_at: row.visited_at || null,
       description: String(row.description || 'Nessuna descrizione disponibile.'),
       owner_id: row.owner_id || null, wmsInfo: Array.isArray(row.wms_info) ? row.wms_info : [],
       photoPaths: photos.slice(),
@@ -194,11 +220,26 @@
     });
   }
 
+  function renderCollectionFilter(){
+    const select=$('collectionFilter'),catalog=collectionCatalog(state.all);
+    select.replaceChildren(new Option('Tutte le collezioni',''));
+    for(const entry of catalog)select.append(new Option(entry.name+' ('+entry.count+')',entry.key));
+    if(!catalog.some(e=>e.key===state.collection))state.collection='';
+    select.value=state.collection;
+    $('collectionFilterWrap').hidden=!catalog.length;
+  }
+  function setCollection(key){
+    state.collection=key;state.category='tutti';state.query='';
+    $('searchInput').value='';
+    document.querySelectorAll('.filter').forEach(button=>{const active=button.dataset.category==='tutti';button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active));});
+    renderCollectionFilter();filterPlaces();fitAll();
+  }
   function filterPlaces() {
     const query = state.query.trim().toLocaleLowerCase('it-IT');
     state.visible = state.all.filter(place =>
       (state.category === 'tutti' || place.category === state.category) &&
-      (!query || [place.title, place.area, place.description].some(value => value.toLocaleLowerCase('it-IT').includes(query)))
+      (!state.collection || place.collections.some(n=>collectionKey(n)===state.collection)) &&
+      (!query || [place.title, place.area, place.description,...place.collections].some(value => value.toLocaleLowerCase('it-IT').includes(query)))
     );
     if (state.selectedId && !state.visible.some(place => place.id === state.selectedId)) closePlace();
     renderList();
@@ -223,6 +264,24 @@
     [...$('photoStrip').children].forEach((button, i) => button.classList.toggle('active', i === index));
   }
 
+  function renderCollectionsAndRelated(place){
+    const root=$('detailCollections'),chips=$('detailCollectionList'),related=$('detailRelatedPlaces'),list=$('detailRelatedList');
+    chips.replaceChildren();list.replaceChildren();root.hidden=!place.collections.length;
+    for(const name of place.collections){const b=document.createElement('button');b.type='button';b.className='atlas-collection-chip';b.textContent=name;b.addEventListener('click',()=>setCollection(collectionKey(name)));chips.append(b);}
+    const {thematic,nearby}=relatedPlaces(place,state.all);
+    related.hidden=!thematic.length&&!nearby.length;
+    function group(title,items,isTheme){
+      if(!items.length)return;
+      const heading=document.createElement('h4');heading.textContent=title;list.append(heading);
+      for(const entry of items){
+        const p=entry.place,b=document.createElement('button');b.type='button';b.className='atlas-related-place';
+        if(p.photos[0]){const img=document.createElement('img');img.src=p.photos[0];img.alt='';img.loading='lazy';img.onerror=()=>img.remove();b.append(img);}
+        const content=document.createElement('span'),name=document.createElement('strong'),meta=document.createElement('small');name.textContent=p.title;meta.textContent=(isTheme?entry.shared.join(' · '):entry.distance.toLocaleString('it-IT',{maximumFractionDigits:1})+' km in linea d’aria')+(!p.demo&&!p.published?' · BOZZA':'');content.append(name,meta);b.append(content);
+        b.addEventListener('click',()=>{if(!state.visible.includes(p)){state.collection='';state.category='tutti';state.query='';$('searchInput').value='';document.querySelectorAll('.filter').forEach(btn=>{const active=btn.dataset.category==='tutti';btn.classList.toggle('active',active);btn.setAttribute('aria-pressed',String(active));});renderCollectionFilter();filterPlaces();}layerManager?.ensureWaypoints();openPlace(p.id);});list.append(b);
+      }
+    }
+    group('Della stessa collezione',thematic,true);group('Nelle vicinanze',nearby,false);
+  }
   function renderRelatedStories(place) {
     const section = $('placeStories');
     const list = $('placeStoriesList');
@@ -307,6 +366,7 @@
     $('detailDescription').textContent = place.description;
     renderSavedWms(place);
     renderRelatedStories(place);
+    renderCollectionsAndRelated(place);
     $('detailCoords').textContent = `${place.lat.toFixed(5)}° N, ${place.lon.toFixed(5)}° E`;
     $('editPlaceButton').hidden = !maySaveWms(place);
     $('deletePlaceButton').hidden = !maySaveWms(place);
@@ -403,6 +463,8 @@
     $('waypointGeometryHint').hidden=!state.editingGeometry;
     $('waypointVisited').value = place?.visited_at || '';
     $('waypointDescription').value = place?.description === 'Nessuna descrizione disponibile.' ? '' : place?.description || '';
+    $('waypointCollections').value=(place?.collections||[]).join(', ');
+    const suggestions=$('waypointCollectionSuggestions');suggestions.replaceChildren();for(const entry of collectionCatalog(state.all)){const b=document.createElement('button');b.type='button';b.className='atlas-collection-chip';b.textContent='＋ '+entry.name;b.addEventListener('click',()=>{const input=$('waypointCollections'),names=normalizeCollections(input.value.split(','));if(!names.some(n=>collectionKey(n)===entry.key)&&names.length<20)input.value=[...names,entry.name].join(', ');});suggestions.append(b);}
     $('waypointPublished').checked = place?.published || false;
     $('waypointDelete').hidden = !maySaveWms(place);
     formMessage('');
@@ -469,6 +531,9 @@
     if (!$('waypointTitle').value.trim() || !Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
       formMessage('Compila il nome e le coordinate valide.', true); return;
     }
+    const rawCollections=$('waypointCollections').value.split(',').map(s=>s.trim()).filter(Boolean);
+    if(rawCollections.length>20||rawCollections.some(n=>n.length>60)){formMessage('Massimo 20 collezioni, ciascuna di 60 caratteri.',true);return;}
+    const collections=normalizeCollections(rawCollections);
     const files = Array.from($('waypointPhotos').files || []);
     const reducePhotos = $('waypointPhotoReduce').checked;
     const maxInputBytes = reducePhotos ? 25000000 : 10000000;
@@ -498,7 +563,7 @@
         title: $('waypointTitle').value.trim(), area: $('waypointArea').value.trim(),
         category: $('waypointCategory').value, lat, lon, geometry: state.editingGeometry||null,
         visited_at: $('waypointVisited').value || null,
-        description: $('waypointDescription').value.trim(), photos,
+        description: $('waypointDescription').value.trim(), photos, collections,
         published: $('waypointPublished').checked
       };
       const { error } = await supabase.from(config.supabase.table).upsert(payload, { onConflict: 'id' });
@@ -574,7 +639,7 @@
         await window.atlasAuth?.ready;
         supabase = window.atlasAuth?.client;
         if (!supabase) throw new Error('Client Supabase non disponibile');
-        let query = supabase.from(settings.table).select('id,title,area,category,lat,lon,visited_at,description,photos,published,owner_id,wms_info,geometry').order('visited_at', { ascending: false });
+        let query = supabase.from(settings.table).select('id,title,area,category,lat,lon,visited_at,description,photos,published,owner_id,wms_info,geometry,collections').order('visited_at', { ascending: false });
         if (!window.atlasAuth?.editor) query = query.eq('published', true);
         const { data, error } = await query;
         if (error) throw error;
@@ -607,7 +672,9 @@
     state.all.sort((a, b) => (b.visited_at || '').localeCompare(a.visited_at || ''));
     $('totalCount').textContent = String(state.all.length).padStart(2, '0');
     $('photoCount').textContent = String(state.all.reduce((total, place) => total + place.photos.length, 0)).padStart(2, '0');
+    renderCollectionFilter();
     filterPlaces();
+    if(state.selectedId){const selected=state.all.find(p=>p.id===state.selectedId);if(selected)renderCollectionsAndRelated(selected);}
     if (firstLoad) {
       const linkedWaypoint = new URLSearchParams(window.location.search).get('waypoint');
       setTimeout(() => {
@@ -624,6 +691,7 @@
     $('fitListButton').addEventListener('click', fitAll);
     $('locateButton').addEventListener('click', locateMe);
     $('searchInput').addEventListener('input', event => { state.query = event.target.value; filterPlaces(); });
+    $('collectionFilter').addEventListener('change',event=>{state.collection=event.target.value;filterPlaces();fitAll();});
     $('filters').addEventListener('click', event => {
       const button = event.target.closest('[data-category]');
       if (!button) return;
