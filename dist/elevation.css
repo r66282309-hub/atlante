@@ -1,0 +1,11 @@
+
+.atlas-elevation{margin:10px 0;padding:9px;border:1px solid #d5ded2;border-radius:8px;background:#fff}
+.atlas-elevation-title{display:block;color:#294a36;font-size:13px;margin:0 0 4px}
+.atlas-elevation-chart{display:block;width:100%;height:auto;cursor:crosshair;touch-action:pan-y}
+.atlas-spatial-panel .atlas-elevation-slider{accent-color:#39694f;width:100%;padding:0;margin:0}
+.atlas-elevation-readout{font-weight:600;text-align:center;margin:5px 0 9px;color:#294a36}
+.atlas-elevation-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.atlas-elevation-grid>div{background:#eef3eb;border-radius:5px;padding:5px 6px}
+.atlas-elevation-grid span,.atlas-elevation-grid strong{display:block}
+.atlas-elevation-grid span{font-size:10px;color:#52685e}.atlas-elevation-grid strong{font-size:13px;color:#294a36}
+.atlas-elevation-note{font-size:10px;color:#52685e;line-height:1.45;margin:8px 0}

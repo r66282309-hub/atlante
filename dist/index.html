@@ -21,7 +21,9 @@
     <link rel="stylesheet" href="./attribute-table.css?v=20261208" />
     <script defer src="./attribute-table.js?v=20261208"></script>
     <link rel="stylesheet" href="./spatial-tools.css?v=20261208" />
-    <script defer src="./spatial-tools.js?v=20261209-delete"></script>
+    <link rel="stylesheet" href="./elevation.css?v=20261210" />
+    <script defer src="./elevation.js?v=20261210"></script>
+    <script defer src="./spatial-tools.js?v=20261210-elevation"></script>
     <link rel="stylesheet" href="./wms-info.css?v=20261208-save" />
     <script defer src="./wms-info.js?v=20261208-save"></script>
     <link rel="stylesheet" href="./collections.css?v=20261209" />
@@ -146,7 +148,7 @@
         </section>
         <section id="atlasSpatialPanel" class="atlas-spatial-panel" aria-label="Strumenti GIS" hidden>
           <div class="atlas-spatial-heading"><h2>Strumenti GIS</h2><button type="button" data-spatial-close aria-label="Chiudi strumenti GIS">×</button></div>
-          <label>Operazione<select data-spatial-mode><option value="distance">Misura distanza / linea</option><option value="point">Nuovo luogo · punto</option><option value="polygon">Nuovo luogo · poligono</option><option value="area">Misura superficie e perimetro</option><option value="azimuth">Misura azimut</option><option value="buffer">Buffer e prossimità</option><option value="select">Selezione con poligono</option></select></label>
+          <label>Operazione<select data-spatial-mode><option value="distance">Misura distanza / linea</option><option value="profile">Profilo altimetrico</option><option value="point">Nuovo luogo · punto</option><option value="polygon">Nuovo luogo · poligono</option><option value="area">Misura superficie e perimetro</option><option value="azimuth">Misura azimut</option><option value="buffer">Buffer e prossimità</option><option value="select">Selezione con poligono</option></select></label>
           <label data-spatial-radius-wrap hidden>Raggio buffer (m)<input data-spatial-radius type="number" min="1" max="100000" step="1" value="1000" /></label>
           <div class="atlas-spatial-actions"><button type="button" class="atlas-layer-button" data-spatial-start>Inizia sulla mappa</button><button type="button" class="atlas-layer-button" data-spatial-undo>Annulla vertice</button><button type="button" class="atlas-layer-button" data-spatial-finish>Concludi</button><button type="button" class="atlas-layer-button" data-spatial-clear>Pulisci</button></div>
           <p class="atlas-spatial-status" data-spatial-status role="status" aria-live="polite">Scegli Inizia sulla mappa.</p>

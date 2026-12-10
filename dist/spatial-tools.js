@@ -26,17 +26,18 @@ function mount({map,records,onSelect,isPicking,cancelInfo,onSaveGeometry,onCreat
  const pane='atlasSpatialPane';const p=map.createPane(pane);p.style.zIndex='615';p.style.pointerEvents='none';
  const graphics=L.layerGroup().addTo(map);
  let points=[],cursor=null,drawing=false,done=false,selected=[],output=null;
+ const profile=window.AtlasElevation?.create({map,pane});
  const styles={pane,interactive:false,color:'#f3a629',weight:3,opacity:1,fillColor:'#f3a629',fillOpacity:.18,dashArray:'6 4'};
  const say=s=>{status.textContent=s;};
  function stop(){drawing=false;cursor=null;map.getContainer().classList.remove('atlas-spatial-drawing');}
  function show(open){panel.hidden=!open;toggle.setAttribute('aria-expanded',String(open));toggle.classList.toggle('is-active',open);if(!open){reset();say('Scegli Inizia sulla mappa.');toggle.focus();}else{draw();mode.focus();}}
  toggle.addEventListener('click',()=>show(panel.hidden));q('[data-spatial-close]').addEventListener('click',()=>show(false));
- function reset(){stop();points=[];done=false;selected=[];output=null;draw();}
- function instructions(){const m=mode.value;if(m==='point')return 'Clicca sulla mappa e crea il luogo.';if(m==='polygon')return 'Disegna il contorno del luogo, poi Concludi e Crea luogo.';if(m==='buffer')return 'Clicca il centro del buffer sulla mappa.';if(m==='azimuth')return 'Clicca due punti sulla mappa.';return 'Clicca i vertici sulla mappa, poi Concludi.';}
+ function reset(){profile?.clear();stop();points=[];done=false;selected=[];output=null;draw();}
+ function instructions(){const m=mode.value;if(m==='profile')return 'Disegna il percorso sulla mappa, poi Concludi per leggere le quote.';if(m==='point')return 'Clicca sulla mappa e crea il luogo.';if(m==='polygon')return 'Disegna il contorno del luogo, poi Concludi e Crea luogo.';if(m==='buffer')return 'Clicca il centro del buffer sulla mappa.';if(m==='azimuth')return 'Clicca due punti sulla mappa.';return 'Clicca i vertici sulla mappa, poi Concludi.';}
  function begin(){if(isPicking?.()){say('Completa prima il posizionamento del waypoint.');return;}cancelInfo?.();reset();drawing=true;map.getContainer().classList.add('atlas-spatial-drawing');say(instructions());draw();}
  function getRadius(){return Math.max(1,Math.min(100000,Number(radius.value)||1000));}
  function minPoints(){return ['buffer','point'].includes(mode.value)?1:['area','select','polygon'].includes(mode.value)?3:2;}
- function conclude(){if(points.length<minPoints()){say('Aggiungi altri punti.');return;}if(['area','select','polygon'].includes(mode.value)&&area(points)<.01){say('Poligono senza superficie: aggiungi vertici non allineati.');return;}stop();done=true;say('Operazione completata.');draw();}
+ function conclude(){if(points.length<minPoints()){say('Aggiungi altri punti.');return;}if(['area','select','polygon'].includes(mode.value)&&area(points)<.01){say('Poligono senza superficie: aggiungi vertici non allineati.');return;}stop();done=true;say('Operazione completata.');draw();if(mode.value==='profile'){if(!profile){say('Modulo altimetrico non disponibile. Ricarica Atlante.');return;}profile.load(points.map(p=>p.slice()),()=>{if(done&&mode.value==='profile'&&!panel.hidden)draw();});}}
  function draw(){
   graphics.clearLayers();result.replaceChildren();list.replaceChildren();selected=[];output=null;
   const m=mode.value,placeMode=['point','polygon'].includes(m),pts=points,preview=drawing&&cursor&&m!=='buffer'?[...pts,cursor]:pts;
@@ -53,9 +54,10 @@ function mount({map,records,onSelect,isPicking,cancelInfo,onSaveGeometry,onCreat
    value('Raggio',metres(r));value('Superficie',square(2*Math.PI*R*R*(1-Math.cos(r/R))));
    output=feature(polygon(ring),{strumento:'buffer',raggio_m:r});
    selected=records().filter(rec=>dist(center,[rec.lat,rec.lon])<=r);
-  }else if(m==='distance'||m==='azimuth'){
+  }else if(m==='distance'||m==='azimuth'||m==='profile'){
    if(preview.length>1)L.polyline(preview,styles).addTo(graphics);
-   if(m==='distance'){value('Distanza',metres(length(preview)));if(pts.length>1)output=feature({type:'LineString',coordinates:coords(pts)},{strumento:'distanza',distanza_m:length(pts)});}
+   if(m==='profile'){value('Distanza',metres(length(preview)));if(pts.length>1)output=feature({type:'LineString',coordinates:coords(pts)},{strumento:'profilo',distanza_m:length(pts)});if(done)profile?.render(result);}
+   else if(m==='distance'){value('Distanza',metres(length(preview)));if(pts.length>1)output=feature({type:'LineString',coordinates:coords(pts)},{strumento:'distanza',distanza_m:length(pts)});}
    else if(preview.length>1){const d=dist(preview[0],preview[1]);value('Azimut iniziale',d<.01?'—':fmt(bearing(preview[0],preview[1]),2)+'°');value('Distanza',metres(d));if(pts.length===2&&d>=.01)output=feature({type:'LineString',coordinates:coords(pts)},{strumento:'azimut',azimut_gradi:bearing(pts[0],pts[1]),distanza_m:d});}
   }else{
    if(preview.length>=3)L.polygon(preview,styles).addTo(graphics);else if(preview.length>1)L.polyline(preview,styles).addTo(graphics);
@@ -78,11 +80,11 @@ function mount({map,records,onSelect,isPicking,cancelInfo,onSaveGeometry,onCreat
  radius.addEventListener('input',()=>{if(mode.value==='buffer')draw();});
  radius.addEventListener('change',()=>{radius.value=String(getRadius());draw();});
  start.addEventListener('click',begin);finish.addEventListener('click',conclude);
- undo.addEventListener('click',()=>{if(!points.length)return;points.pop();done=false;cursor=null;if(!drawing&&!isPicking?.()){cancelInfo?.();drawing=true;map.getContainer().classList.add('atlas-spatial-drawing');}say(instructions());draw();});
+ undo.addEventListener('click',()=>{if(!points.length)return;profile?.clear();points.pop();done=false;cursor=null;if(!drawing&&!isPicking?.()){cancelInfo?.();drawing=true;map.getContainer().classList.add('atlas-spatial-drawing');}say(instructions());draw();});
  q('[data-spatial-clear]').addEventListener('click',()=>{reset();say('Operazione cancellata.');});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&(drawing||points.length)&&!panel.hidden){reset();say('Disegno cancellato.');}});
  function download(features,name){const blob=new Blob([JSON.stringify({type:'FeatureCollection',features},null,2)],{type:'application/geo+json'}),u=URL.createObjectURL(blob),a=el('a');a.href=u;a.download=name+'.geojson';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);}
- save.addEventListener('click',()=>{if(!done||!output)return;if(['point','polygon'].includes(mode.value)){try{if(onCreatePlace?.(output.geometry)){reset();show(false);}}catch(error){say(error.message);}return;}if(!onSaveGeometry)return;const defaults={point:'Punto',distance:'Linea',area:'Poligono',azimuth:'Azimut',buffer:'Buffer',select:'Selezione'};const name=window.prompt('Nome del nuovo layer',defaults[mode.value]||'Geometria');if(!name?.trim())return;try{const saved=onSaveGeometry(name.trim(),output);reset();say(saved.persisted?'Layer «'+saved.name+'» salvato nel browser.':'Layer «'+saved.name+'» aggiunto solo per questa sessione (archivio locale pieno o non disponibile).');}catch(error){say('Salvataggio: '+error.message);}});
+ save.addEventListener('click',()=>{if(!done||!output)return;if(['point','polygon'].includes(mode.value)){try{if(onCreatePlace?.(output.geometry)){reset();show(false);}}catch(error){say(error.message);}return;}if(!onSaveGeometry)return;const defaults={point:'Punto',distance:'Linea',profile:'Tracciato altimetrico',area:'Poligono',azimuth:'Azimut',buffer:'Buffer',select:'Selezione'};const name=window.prompt('Nome del nuovo layer',defaults[mode.value]||'Geometria');if(!name?.trim())return;try{const saved=onSaveGeometry(name.trim(),output);reset();say(saved.persisted?'Layer «'+saved.name+'» salvato nel browser.':'Layer «'+saved.name+'» aggiunto solo per questa sessione (archivio locale pieno o non disponibile).');}catch(error){say('Salvataggio: '+error.message);}});
  exp.addEventListener('click',()=>{if(done&&output)download([output],'atlante-'+mode.value);});
  expResults.addEventListener('click',()=>{if(done&&selected.length)download(selected.map(r=>feature({type:'Point',coordinates:[r.lon,r.lat]},{id:r.id,nome:r.title,categoria:r.category,localita:r.area})),'atlante-selezione');});
  draw();

@@ -29,7 +29,11 @@
 <aside>
   <h1>Atlante <em>3D.</em></h1>
   <div class="links"><a href="../">← Mappa 2D</a><a href="../storie/">Geostorie</a></div>
-  <p>Modelli GLB georeferenziati manualmente (metodo A). Terreno 3D reale, coordinate EPSG:4326, quota ellissoidica.</p>
+  <p>Modelli GLB georeferenziati manualmente (metodo A). Coordinate EPSG:4326, quota ellissoidica.</p>
+  <div class="view-controls" role="group" aria-label="Rilievo"><button type="button" id="terrainToggle" disabled>⛰ Terreno reale</button><button type="button" id="sardiniaView">Sardegna</button></div>
+  <label for="terrainExaggeration" class="map-hint">Esagerazione verticale: <output id="terrainFactor">1×</output></label><input id="terrainExaggeration" type="range" min="1" max="3" step=".25" value="1" style="width:100%;accent-color:#345746" disabled>
+  <p class="map-hint">Usa 1× per calibrare i GLB; l'esagerazione è solo per lettura del rilievo.</p>
+  <p class="map-hint" id="terrainStatus" role="status">Connessione al servizio di terreno…</p>
   <div class="view-controls" role="group" aria-label="Inquadratura tridimensionale">
     <button type="button" id="view3d" class="is-active">⛰ Vista 3D</button>
     <button type="button" id="viewModel">⬡ Modello</button>
@@ -74,8 +78,10 @@
  const terrainAvailable=!(terrainProvider instanceof C.EllipsoidTerrainProvider);
  const terrainNote=document.getElementById('terrain-note');
  terrainNote.hidden=terrainAvailable;
+ const terrainStatus=document.getElementById('terrainStatus');
+ terrainStatus.textContent=terrainAvailable?'Provider Re:Earth / Mapterhorn configurato; tile in caricamento.':'Terreno non disponibile: ellissoide WGS84.';
  if(terrainAvailable) {
-   terrainProvider.errorEvent?.addEventListener(error => console.warn('Errore tile terreno 3D:',error));
+   terrainProvider.errorEvent?.addEventListener(error => {console.warn('Errore tile terreno 3D:',error);terrainStatus.textContent='Errore di caricamento di alcune tile del terreno.';});
  }
  let viewer;
  try {
@@ -89,6 +95,13 @@
  }catch(error){status.textContent='Errore inizializzazione Cesium: '+error.message;return}
  // Durante la calibrazione il modello resta visibile anche con quota sotto il DEM.
  viewer.scene.globe.depthTestAgainstTerrain=false;
+ const terrainToggle=document.getElementById('terrainToggle'),exaggeration=document.getElementById('terrainExaggeration'),factor=document.getElementById('terrainFactor');
+ const flatTerrain=new C.EllipsoidTerrainProvider();let relief=terrainAvailable;
+ function applyRelief(){terrainToggle.disabled=!terrainAvailable;terrainToggle.classList.toggle('is-active',relief);terrainToggle.setAttribute('aria-pressed',String(relief));terrainToggle.textContent=relief?'⛰ Terreno reale':'▱ Ellissoide';exaggeration.disabled=!relief;viewer.scene.verticalExaggeration=relief?Number(exaggeration.value):1;factor.textContent=viewer.scene.verticalExaggeration+'×';viewer.scene.requestRender();}
+ terrainToggle.addEventListener('click',()=>{if(!terrainAvailable)return;relief=!relief;viewer.terrainProvider=relief?terrainProvider:flatTerrain;terrainStatus.textContent=relief?'Terreno Re:Earth / Mapterhorn attivato.':'Ellissoide WGS84 (terreno disattivato).';applyRelief();});
+ exaggeration.addEventListener('input',()=>{applyRelief();});applyRelief();
+ viewer.scene.globe.tileLoadProgressEvent.addEventListener(pending=>{if(relief&&pending===0&&terrainStatus.textContent.includes('tile in caricamento')){terrainStatus.textContent='Terreno Re:Earth / Mapterhorn attivato.';}});
+ document.getElementById('sardiniaView').addEventListener('click',()=>viewer.camera.flyTo({destination:C.Cartesian3.fromDegrees(9.04,40.08,430000),orientation:{heading:0,pitch:C.Math.toRadians(-75),roll:0},duration:1.5}));
  // Un click o un trascinamento dell'utente interrompe gli spostamenti automatici
  // della telecamera: il modello non deve sembrare inseguire il pan.
  let cameraInteracted=false;
